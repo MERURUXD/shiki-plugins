@@ -58,9 +58,10 @@ func (source) Info() sdk.SourceInfo {
 	}
 	return sdk.SourceInfo{
 		Key: "copymanga", Name: "拷贝漫画", Lang: "zh", NSFW: true,
-		// The copy3000 extension's id, then the older copy20 one's; users'
-		// backups may hold either.
-		MihonIDs:  []int64{7238667504044899585, 6696312508930833206},
+		// The copy3000 extension's id. The older copy20 extension's
+		// (6696312508930833206) is not claimed: its URL forms are unknown,
+		// and a claimed id is also what exports would be written under.
+		MihonIDs:  []int64{7238667504044899585},
 		Hosts:     hosts,
 		RateLimit: 10,
 		HasLatest: true,
