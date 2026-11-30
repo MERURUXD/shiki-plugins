@@ -1,0 +1,5 @@
+# Built modules and the signed repository output.
+/build/
+/dist/
+# Repository signing keys never enter Git.
+*.key

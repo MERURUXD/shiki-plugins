@@ -1,0 +1,13 @@
+Shiki plugins
+
+The sources in this repository are Go ports of Mihon (Tachiyomi) extensions,
+rewritten against the Shiki plugin SDK:
+
+- zaimanhua: ported from keiyoushi/extensions-source, src/zh/zaimanhua
+  (https://github.com/keiyoushi/extensions-source), Apache License 2.0.
+- copymanga: ported from aar0u/manga-extensions, src/zh/copy3000
+  (https://github.com/aar0u/manga-extensions), Apache License 2.0, itself
+  a fork of keiyoushi/extensions-source.
+
+Both are distributed under the Apache License 2.0; see LICENSE. Each ported
+file states what changed from the original.
