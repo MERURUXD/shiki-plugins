@@ -78,8 +78,10 @@ func (source) Info() sdk.SourceInfo {
 		MihonIDs:  []int64{524579092615598717},
 		Hosts:     []string{"v4api.zaimanhua.com", "manhua.zaimanhua.com"},
 		RateLimit: 5,
-		HasLatest: true,
-		Filters:   filters,
+		// Covers and pages are fetched the way the site's pages load them.
+		ImageHeaders: map[string]string{"Referer": webURL + "/", "User-Agent": userAgent},
+		HasLatest:    true,
+		Filters:      filters,
 	}
 }
 
@@ -453,7 +455,7 @@ func (source) Pages(env *sdk.Env, chapterURL string) ([]sdk.Page, error) {
 	}
 	out := make([]sdk.Page, len(d.Images))
 	for i, u := range d.Images {
-		out[i] = sdk.Page{URL: u, Headers: map[string]string{"Referer": webURL + "/", "User-Agent": userAgent}}
+		out[i] = sdk.Page{URL: u}
 	}
 	return out, nil
 }

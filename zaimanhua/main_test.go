@@ -121,7 +121,7 @@ func TestURLForms(t *testing.T) {
 		t.Fatalf("chapters = %+v, %v", chs, err)
 	}
 	pages, err := src.Pages(env, "101/3")
-	if err != nil || len(pages) != 2 || pages[1].URL != "https://images.fiction.test/101/3/2.webp" || pages[0].Headers["Referer"] == "" {
+	if err != nil || len(pages) != 2 || pages[1].URL != "https://images.fiction.test/101/3/2.webp" || src.Info().ImageHeaders["Referer"] == "" {
 		t.Fatalf("pages = %+v, %v", pages, err)
 	}
 	want := []string{

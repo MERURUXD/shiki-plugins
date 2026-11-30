@@ -64,8 +64,10 @@ func (source) Info() sdk.SourceInfo {
 		MihonIDs:  []int64{7238667504044899585},
 		Hosts:     hosts,
 		RateLimit: 10,
-		HasLatest: true,
-		Filters:   []sdk.Field{sortFilter},
+		// Covers are fetched with the API's user agent, as Mihon does.
+		ImageHeaders: map[string]string{"User-Agent": userAgent},
+		HasLatest:    true,
+		Filters:      []sdk.Field{sortFilter},
 		Preferences: []sdk.Field{{Key: "mirror", Type: sdk.FieldSelect, Name: "线路",
 			Summary: "访问不了时换一个", Options: mirrors}},
 	}
