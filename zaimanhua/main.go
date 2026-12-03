@@ -1,15 +1,21 @@
 // Command zaimanhua is the Shiki source for 再漫画 (zaimanhua.com).
 //
 // Ported from keiyoushi/extensions-source src/zh/zaimanhua (Apache-2.0).
-// Changes from the original: rewritten in Go against the Shiki SDK; no
-// account login, chapter comment pages or expired-image retry yet; empty
-// listings end the listing instead of failing.
+// Changes from the original: rewritten in Go against the Shiki SDK; the
+// account logs in only when an admin does, and the password is never kept,
+// so an expired token is reported instead of renewed behind the admin's
+// back; no chapter comment pages or expired-image retry; empty listings
+// end the listing instead of failing.
 //
 // Manga and chapter URLs keep the extension's forms, "<mangaId>" and
 // "<mangaId>/<chapterId>", so manga backed up from Mihon resolve unchanged.
 package main
 
 import (
+	"crypto/md5"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -25,14 +31,16 @@ const (
 	webURL   = "https://manhua.zaimanhua.com"
 	apiURL   = "https://v4api.zaimanhua.com/app/v1"
 	pcAPIURL = webURL + "/api/v1/comic2"
-	appVer   = "2.2.5"
-	pageSize = 20
+	// accountURL logs in.
+	accountURL = "https://account-api.zaimanhua.com/v1"
+	appVer     = "2.2.5"
+	pageSize   = 20
 
 	userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 )
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.1.0", Sources: []sdk.Source{source{}}})
 }
 
 func main() {}
@@ -76,21 +84,114 @@ func (source) Info() sdk.SourceInfo {
 	return sdk.SourceInfo{
 		Key: "zaimanhua", Name: "再漫画", Lang: "zh",
 		MihonIDs:  []int64{524579092615598717},
-		Hosts:     []string{"v4api.zaimanhua.com", "manhua.zaimanhua.com"},
+		Hosts:     []string{"v4api.zaimanhua.com", "manhua.zaimanhua.com", "account-api.zaimanhua.com"},
 		RateLimit: 5,
 		// Covers and pages are fetched the way the site's pages load them.
 		ImageHeaders: map[string]string{"Referer": webURL + "/", "User-Agent": userAgent},
 		HasLatest:    true,
 		Filters:      filters,
+		Preferences: []sdk.Field{{Key: tokenPref, Type: sdk.FieldSecret, Name: "令牌(Token)",
+			Summary: "登录后自动保存，也可以直接粘贴；清空即退出登录。令牌过期后需要重新登录。"}},
+		Login: []sdk.Field{
+			{Key: "username", Type: sdk.FieldText, Name: "用户名"},
+			{Key: "password", Type: sdk.FieldSecret, Name: "密码", Summary: "只用来向再漫画换取令牌，不会保存。"},
+		},
 	}
 }
 
-func header(platform string) map[string]string {
+const tokenPref = "token"
+
+// header is what the site's own pages send; token, when there is one,
+// logs the request in, as the original sends it to every API request
+// (images go without).
+func header(token, platform string) map[string]string {
 	h := map[string]string{"User-Agent": userAgent, "Referer": webURL + "/", "Accept": "application/json, text/plain, */*"}
 	if platform != "" {
 		h["Platform"] = platform
 	}
+	if token != "" {
+		h["Authorization"] = "Bearer " + token
+	}
 	return h
+}
+
+// authToken returns the stored token if it can still be used, and
+// otherwise why not. An unusable token is not sent: public content reads
+// the same without one.
+func authToken(env *sdk.Env) (token, problem string) {
+	t := strings.TrimSpace(env.Pref(tokenPref))
+	if t == "" {
+		return "", ""
+	}
+	exp, ok := jwtExpiry(t)
+	switch {
+	case !ok:
+		return "", "令牌无效，请重新登录"
+	case !now().Before(exp):
+		return "", "登录已过期，请重新登录"
+	}
+	return t, ""
+}
+
+// jwtExpiry reads the exp claim of a JWT without checking its signature,
+// which only the site can.
+func jwtExpiry(token string) (time.Time, bool) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return time.Time{}, false
+	}
+	b, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
+	if err != nil {
+		return time.Time{}, false
+	}
+	var claims struct {
+		Exp int64 `json:"exp"`
+	}
+	if json.Unmarshal(b, &claims) != nil || claims.Exp <= 0 {
+		return time.Time{}, false
+	}
+	return time.Unix(claims.Exp, 0), true
+}
+
+// Login trades the user name and password for the site's token. The site
+// takes the password's MD5, which logs in as well as the password does,
+// so neither is kept.
+func (source) Login(env *sdk.Env, form map[string]string) (map[string]string, error) {
+	user, pass := strings.TrimSpace(form["username"]), form["password"]
+	if user == "" || pass == "" {
+		return nil, errors.New("请填写用户名和密码")
+	}
+	sum := md5.Sum([]byte(pass))
+	h := header("", "")
+	h["Content-Type"] = "application/x-www-form-urlencoded"
+	resp, err := env.Fetch(&sdk.Request{Method: "POST", URL: accountURL + "/login/passwd", Header: h,
+		Body: []byte(query("username", user, "passwd", hex.EncodeToString(sum[:])))})
+	if err != nil {
+		return nil, err
+	}
+	type account struct {
+		Token string `json:"token"`
+	}
+	var r response[struct {
+		User     *account `json:"user"`
+		UserInfo *account `json:"userInfo"`
+	}]
+	if err := json.Unmarshal(resp.Body, &r); err != nil {
+		return nil, fmt.Errorf("decode login answer: %w", err)
+	}
+	if r.Errmsg != "" {
+		return nil, errors.New(r.Errmsg)
+	}
+	var token string
+	for _, a := range []*account{r.Data.User, r.Data.UserInfo} {
+		if a != nil && a.Token != "" {
+			token = a.Token
+		}
+	}
+	if exp, ok := jwtExpiry(token); !ok || !now().Before(exp) {
+		return nil, errors.New("登录失败：再漫画没有给出可用的令牌")
+	}
+	return map[string]string{tokenPref: token}, nil
 }
 
 // response is the envelope of every API answer.
@@ -109,7 +210,8 @@ type wrapped[T any] struct {
 
 func getWrapped[T any](env *sdk.Env, u, platform string) (*T, error) {
 	var r response[wrapped[T]]
-	if err := env.GetJSON(u, header(platform), &r); err != nil {
+	token, _ := authToken(env)
+	if err := env.GetJSON(u, header(token, platform), &r); err != nil {
 		return nil, err
 	}
 	if r.Errmsg != "" {
@@ -209,7 +311,8 @@ func (p pageOf) mangaPage(page int) sdk.MangaPage {
 // has more pages until one comes back empty.
 func unpaged(env *sdk.Env, u string) (sdk.MangaPage, error) {
 	var r response[[]item]
-	if err := env.GetJSON(u, header(""), &r); err != nil {
+	token, _ := authToken(env)
+	if err := env.GetJSON(u, header(token, ""), &r); err != nil {
 		return sdk.MangaPage{}, err
 	}
 	if len(r.Data) == 0 && r.Errmsg != "" {
@@ -224,7 +327,8 @@ func unpaged(env *sdk.Env, u string) (sdk.MangaPage, error) {
 
 func paged(env *sdk.Env, u string, page int) (sdk.MangaPage, error) {
 	var r response[pageOf]
-	if err := env.GetJSON(u, header(""), &r); err != nil {
+	token, _ := authToken(env)
+	if err := env.GetJSON(u, header(token, ""), &r); err != nil {
 		return sdk.MangaPage{}, err
 	}
 	if r.Errmsg != "" {
@@ -428,6 +532,9 @@ func (source) Chapters(env *sdk.Env, mangaURL string) ([]sdk.Chapter, error) {
 		}
 	}
 	if len(d.ChapterList) == 0 && len(d.Chapters) == 0 {
+		if _, problem := authToken(env); problem != "" {
+			return nil, errors.New("章节列表为空：" + problem)
+		}
 		return nil, errors.New("章节列表为空，用户权限不足或漫画不存在")
 	}
 	return d.chapters(id), nil
@@ -451,6 +558,13 @@ func (source) Pages(env *sdk.Env, chapterURL string) ([]sdk.Page, error) {
 		return nil, err
 	}
 	if !d.CanRead {
+		token, problem := authToken(env)
+		switch {
+		case problem != "":
+			return nil, errors.New(problem)
+		case token == "":
+			return nil, errors.New("这一话需要登录后阅读，请在源设置里登录")
+		}
 		return nil, errors.New("用户权限不足，请提升用户等级")
 	}
 	out := make([]sdk.Page, len(d.Images))

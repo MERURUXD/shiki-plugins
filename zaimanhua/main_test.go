@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/md5"
+	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -22,12 +25,31 @@ type fakeAPI struct {
 	seen []string
 	// canRead and hidden shape the chapter answers.
 	canRead, hidden bool
+	// auth is the Authorization header of each request.
+	auth []string
 }
 
 func (f *fakeAPI) record(r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.seen = append(f.seen, r.URL.Path+"?"+r.URL.RawQuery+" "+r.Header.Get("Platform"))
+	f.auth = append(f.auth, r.Header.Get("Authorization"))
+}
+
+func (f *fakeAPI) auths() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.auth...)
+}
+
+// The fictional account the fake site's login takes.
+const testUser, testPassword = "fictional-user", "fictional-pass"
+
+// jwt is a token in the site's form that expires at exp; its signature is
+// not checked.
+func jwt(exp int64) string {
+	claims := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf(`{"uid":1,"exp":%d}`, exp)))
+	return "eyJhbGciOiJIUzI1NiJ9." + claims + ".c2ln"
 }
 
 func (f *fakeAPI) requests() []string {
@@ -40,6 +62,14 @@ const fixedNow = 1_780_000_000 // the test's "now", unix seconds
 
 func (f *fakeAPI) handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /v1/login/passwd", func(w http.ResponseWriter, r *http.Request) {
+		sum := md5.Sum([]byte(testPassword))
+		if r.PostFormValue("username") != testUser || r.PostFormValue("passwd") != hex.EncodeToString(sum[:]) {
+			fmt.Fprint(w, `{"errno":1,"errmsg":"用户名或密码错误","data":{}}`)
+			return
+		}
+		fmt.Fprintf(w, `{"errno":0,"errmsg":"","data":{"user":{"uid":1,"token":%q}}}`, jwt(fixedNow+3600))
+	})
 	mux.HandleFunc("GET /app/v1/comic/rank/list", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("page") == "2" {
 			fmt.Fprint(w, `{"errno":0,"errmsg":"","data":[]}`)
@@ -98,13 +128,78 @@ func b2i(b bool) int {
 
 func setup(t *testing.T) (*fakeAPI, *sdk.Env) {
 	t.Helper()
+	return setupWith(t, nil)
+}
+
+// setupWith is setup with the source's preferences set to prefs.
+func setupWith(t *testing.T, prefs map[string]string) (*fakeAPI, *sdk.Env) {
+	t.Helper()
 	f := &fakeAPI{t: t, canRead: true}
 	srv := httptest.NewServer(f.handler())
 	t.Cleanup(srv.Close)
 	saved := now
 	now = func() time.Time { return time.Unix(fixedNow, 0) }
 	t.Cleanup(func() { now = saved })
-	return f, sdktest.Env(t, source{}, sdktest.To(srv.URL), nil)
+	return f, sdktest.Env(t, source{}, sdktest.To(srv.URL), prefs)
+}
+
+func TestLogin(t *testing.T) {
+	f, env := setup(t)
+	if _, err := (source{}).Login(env, map[string]string{"username": testUser, "password": "wrong"}); err == nil || err.Error() != "用户名或密码错误" {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if _, err := (source{}).Login(env, map[string]string{"username": testUser, "password": ""}); err == nil {
+		t.Fatal("login without a password")
+	}
+	keep, err := source{}.Login(env, map[string]string{"username": " " + testUser + " ", "password": testPassword})
+	if err != nil || !reflect.DeepEqual(keep, map[string]string{"token": jwt(fixedNow + 3600)}) {
+		t.Fatalf("login = %v, %v", keep, err)
+	}
+	if got := f.auths(); len(got) != 2 || got[0] != "" || got[1] != "" {
+		t.Fatalf("login sent a token: %q", got)
+	}
+}
+
+// TestToken checks that a usable token goes with every API request, and
+// that a missing, expired or broken one goes with none and says why when
+// a chapter needs it.
+func TestToken(t *testing.T) {
+	good := jwt(fixedNow + 60)
+	f, env := setupWith(t, map[string]string{"token": good})
+	if _, err := (source{}).Popular(env, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (source{}).Pages(env, "101/3"); err != nil {
+		t.Fatal(err)
+	}
+	f.canRead = false
+	if _, err := (source{}).Pages(env, "101/3"); err == nil || err.Error() != "用户权限不足，请提升用户等级" {
+		t.Fatalf("a logged-in account that may not read: %v", err)
+	}
+	for _, a := range f.auths() {
+		if a != "Bearer "+good {
+			t.Fatalf("authorization = %q", f.auths())
+		}
+	}
+
+	for token, want := range map[string]string{
+		"":                   "这一话需要登录后阅读，请在源设置里登录",
+		jwt(fixedNow):        "登录已过期，请重新登录",
+		"not-a-jwt":          "令牌无效，请重新登录",
+		"a.bm90IGpzb24.c2ln": "令牌无效，请重新登录",
+	} {
+		f, env := setupWith(t, map[string]string{"token": token})
+		if _, err := (source{}).Popular(env, 1); err != nil {
+			t.Fatal(err)
+		}
+		f.canRead = false
+		if _, err := (source{}).Pages(env, "101/3"); err == nil || err.Error() != want {
+			t.Errorf("token %q: pages = %v, want %s", token, err, want)
+		}
+		if got := f.auths(); got[0] != "" || got[1] != "" {
+			t.Errorf("token %q sent: %q", token, got)
+		}
+	}
 }
 
 // TestURLForms pins the manga and chapter URL forms the Mihon extension
