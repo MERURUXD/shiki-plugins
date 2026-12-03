@@ -13,6 +13,7 @@ package main
 
 import (
 	"crypto/md5"
+	_ "embed"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -39,8 +40,13 @@ const (
 	userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 )
 
+// icon is a plain geometric mark, not the site's logo; icons.go draws it.
+//
+//go:embed icon.png
+var icon []byte
+
 func init() {
-	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.1.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.1.0", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
