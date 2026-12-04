@@ -29,6 +29,7 @@ import (
 const (
 	pageSize        = 21
 	chapterPageSize = 500
+	commentsPref    = "comments"
 
 	// The chapter API caps mobile user agents at five pages.
 	userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/113.0.0.0 Safari/537.36"
@@ -40,7 +41,7 @@ const (
 var icon []byte
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.0.1", Sources: []sdk.Source{source{}}, Icon: icon})
+	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.1.0", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
@@ -74,8 +75,12 @@ func (source) Info() sdk.SourceInfo {
 		ImageHeaders: map[string]string{"User-Agent": userAgent},
 		HasLatest:    true,
 		Filters:      []sdk.Field{sortFilter},
-		Preferences: []sdk.Field{{Key: "mirror", Type: sdk.FieldSelect, Name: "线路",
-			Summary: "访问不了时换一个", Options: mirrors}},
+		Preferences: []sdk.Field{
+			{Key: "mirror", Type: sdk.FieldSelect, Name: "线路",
+				Summary: "访问不了时换一个", Options: mirrors},
+			{Key: commentsPref, Type: sdk.FieldToggle, Name: "章末吐槽页",
+				Summary: "在每话末尾附加一页读者吐槽；修改后对未缓存的章节立即生效。"},
+		},
 	}
 }
 
@@ -361,6 +366,37 @@ func (source) Pages(env *sdk.Env, chapterURL string) ([]sdk.Page, error) {
 	out := make([]sdk.Page, n)
 	for i, p := range ps {
 		out[i] = sdk.Page{URL: p.url}
+	}
+	if env.Pref(commentsPref) == "true" {
+		if comments, err := chapterComments(env, uuid); err == nil {
+			out = append(out, sdk.Page{Text: &sdk.TextPage{Title: "章末吐槽：", Lines: comments}})
+		}
+	}
+	return out, nil
+}
+
+func chapterComments(env *sdk.Env, uuid string) ([]string, error) {
+	type roastItem struct {
+		Comment string `json:"comment"`
+		Roast   string `json:"roast"`
+	}
+	var p pageResult[roastItem]
+	q := url.Values{"chapter_id": {uuid}, "limit": {"100"}, "offset": {"0"}}
+	if err := get(env, "roasts", q, &p); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, it := range p.List {
+		text := strings.TrimSpace(it.Comment)
+		if text == "" {
+			text = strings.TrimSpace(it.Roast)
+		}
+		if text != "" {
+			out = append(out, text)
+		}
+	}
+	if len(out) == 0 {
+		return []string{"没有吐槽"}, nil
 	}
 	return out, nil
 }

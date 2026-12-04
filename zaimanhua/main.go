@@ -4,8 +4,8 @@
 // Changes from the original: rewritten in Go against the Shiki SDK; the
 // account logs in only when an admin does, and the password is never kept,
 // so an expired token is reported instead of renewed behind the admin's
-// back; no chapter comment pages or expired-image retry; empty listings
-// end the listing instead of failing.
+// back; no expired-image retry; empty listings end the listing instead of
+// failing.
 //
 // Manga and chapter URLs keep the extension's forms, "<mangaId>" and
 // "<mangaId>/<chapterId>", so manga backed up from Mihon resolve unchanged.
@@ -46,7 +46,7 @@ const (
 var icon []byte
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.1.0", Sources: []sdk.Source{source{}}, Icon: icon})
+	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.2.0", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
@@ -96,8 +96,12 @@ func (source) Info() sdk.SourceInfo {
 		ImageHeaders: map[string]string{"Referer": webURL + "/", "User-Agent": userAgent},
 		HasLatest:    true,
 		Filters:      filters,
-		Preferences: []sdk.Field{{Key: tokenPref, Type: sdk.FieldSecret, Name: "令牌(Token)",
-			Summary: "登录后自动保存，也可以直接粘贴；清空即退出登录。令牌过期后需要重新登录。"}},
+		Preferences: []sdk.Field{
+			{Key: commentsPref, Type: sdk.FieldToggle, Name: "章末吐槽页",
+				Summary: "在每话末尾附加一页读者吐槽；修改后对未缓存的章节立即生效。"},
+			{Key: tokenPref, Type: sdk.FieldSecret, Name: "令牌(Token)",
+				Summary: "登录后自动保存，也可以直接粘贴；清空即退出登录。令牌过期后需要重新登录。"},
+		},
 		Login: []sdk.Field{
 			{Key: "username", Type: sdk.FieldText, Name: "用户名"},
 			{Key: "password", Type: sdk.FieldSecret, Name: "密码", Summary: "只用来向再漫画换取令牌，不会保存。"},
@@ -105,7 +109,10 @@ func (source) Info() sdk.SourceInfo {
 	}
 }
 
-const tokenPref = "token"
+const (
+	tokenPref    = "token"
+	commentsPref = "comments"
+)
 
 // header is what the site's own pages send; token, when there is one,
 // logs the request in, as the original sends it to every API request
@@ -576,6 +583,41 @@ func (source) Pages(env *sdk.Env, chapterURL string) ([]sdk.Page, error) {
 	out := make([]sdk.Page, len(d.Images))
 	for i, u := range d.Images {
 		out[i] = sdk.Page{URL: u}
+	}
+	if env.Pref(commentsPref) == "true" {
+		if comments, err := chapterComments(env, mid, cid); err == nil {
+			out = append(out, sdk.Page{Text: &sdk.TextPage{Title: "章末吐槽：", Lines: comments}})
+		}
+	}
+	return out, nil
+}
+
+func chapterComments(env *sdk.Env, mid, cid string) ([]string, error) {
+	var r response[struct {
+		List [][]json.RawMessage `json:"list"`
+	}]
+	token, _ := authToken(env)
+	u := apiURL + "/viewpoint/list?" + query("comicId", mid, "chapterId", cid)
+	if err := env.GetJSON(u, header(token, ""), &r); err != nil {
+		return nil, err
+	}
+	if r.Errmsg != "" {
+		return nil, errors.New(r.Errmsg)
+	}
+	var out []string
+	for _, item := range r.Data.List {
+		if len(item) == 0 {
+			continue
+		}
+		var text string
+		if err := json.Unmarshal(item[len(item)-1], &text); err == nil {
+			if text = strings.TrimSpace(text); text != "" {
+				out = append(out, text)
+			}
+		}
+	}
+	if len(out) == 0 {
+		return []string{"没有吐槽"}, nil
 	}
 	return out, nil
 }

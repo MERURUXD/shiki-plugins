@@ -86,6 +86,18 @@ func (f *fakeAPI) handler() http.Handler {
 	mux.HandleFunc("GET /app/v1/comic/filter/list", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"errno":0,"errmsg":"","data":{"comicList":[{"id":104,"name":"分类之书"}],"totalNum":20}}`)
 	})
+	mux.HandleFunc("GET /app/v1/viewpoint/list", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("chapterId") {
+		case "200":
+			fmt.Fprint(w, `{"errno":0,"errmsg":"","data":{"list":[[1,10,"第一条吐槽"],[2,5,"第二条吐槽"]]}}`)
+		case "201":
+			fmt.Fprint(w, `{"errno":0,"errmsg":"","data":{"list":[]}}`)
+		case "202":
+			http.Error(w, "boom", http.StatusInternalServerError)
+		default:
+			fmt.Fprint(w, `{"errno":0,"errmsg":"","data":{"list":[]}}`)
+		}
+	})
 	mux.HandleFunc("GET /app/v1/comic/detail/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		switch {
@@ -365,5 +377,49 @@ func TestInfo(t *testing.T) {
 	}
 	if len(keys) != len(info.Filters) {
 		t.Fatal("duplicate filter keys")
+	}
+}
+
+func TestCommentsPage(t *testing.T) {
+	// Off by default: no comment page appended.
+	_, env := setup(t)
+	pages, err := (source{}).Pages(env, "101/200")
+	if err != nil {
+		t.Fatalf("Pages(off): %v", err)
+	}
+	for _, pg := range pages {
+		if pg.Text != nil {
+			t.Fatalf("unexpected text page when comments disabled: %+v", pg)
+		}
+	}
+
+	// Enabled: appends comments text page.
+	_, envOn := setupWith(t, map[string]string{commentsPref: "true"})
+	pages, err = (source{}).Pages(envOn, "101/200")
+	if err != nil {
+		t.Fatalf("Pages(on): %v", err)
+	}
+	last := pages[len(pages)-1]
+	want := &sdk.TextPage{Title: "章末吐槽：", Lines: []string{"第一条吐槽", "第二条吐槽"}}
+	if !reflect.DeepEqual(last.Text, want) || last.URL != "" {
+		t.Fatalf("last page = %+v, want text %+v", last, want)
+	}
+
+	// Empty comments list yields "没有吐槽".
+	pages, err = (source{}).Pages(envOn, "101/201")
+	if err != nil {
+		t.Fatalf("Pages(empty comments): %v", err)
+	}
+	if got := pages[len(pages)-1].Text; got == nil || !reflect.DeepEqual(got.Lines, []string{"没有吐槽"}) {
+		t.Fatalf("empty comments page = %+v", got)
+	}
+
+	// Comment endpoint error is skipped without failing the chapter pages.
+	pages, err = (source{}).Pages(envOn, "101/202")
+	if err != nil {
+		t.Fatalf("Pages(comment error) should succeed, got: %v", err)
+	}
+	if pages[len(pages)-1].Text != nil {
+		t.Fatalf("expected comment page to be skipped on error, got %+v", pages[len(pages)-1])
 	}
 }

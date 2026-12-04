@@ -77,6 +77,18 @@ func (f *fakeAPI) handler() http.Handler {
 	mux.HandleFunc("GET "+api+"comic/xugou/chapter2/{uuid}", func(w http.ResponseWriter, r *http.Request) {
 		results(w, `{"chapter":{"uuid":"`+r.PathValue("uuid")+`","contents":[{"url":"https://images.fiction.test/c.webp"},{"url":"https://images.fiction.test/a.webp"},{"url":"https://images.fiction.test/b.webp"}],"words":[2,0,1]}}`)
 	})
+	mux.HandleFunc("GET "+api+"roasts", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("chapter_id") {
+		case "u1":
+			results(w, `{"total":2,"limit":100,"offset":0,"list":[{"comment":"第一条吐槽"},{"roast":"第二条吐槽"}]}`)
+		case "u-empty":
+			results(w, `{"total":0,"limit":100,"offset":0,"list":[]}`)
+		case "u-err":
+			http.Error(w, "boom", http.StatusInternalServerError)
+		default:
+			results(w, `{"total":0,"limit":100,"offset":0,"list":[]}`)
+		}
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.seen = append(f.seen, r.URL.Path+"?"+r.URL.RawQuery)
@@ -248,5 +260,40 @@ func TestMirror(t *testing.T) {
 func TestMihonIDs(t *testing.T) {
 	if ids := (source{}).Info().MihonIDs; !reflect.DeepEqual(ids, []int64{7238667504044899585}) {
 		t.Fatalf("mihon ids = %v", ids)
+	}
+}
+
+func TestCommentsPage(t *testing.T) {
+	// Off by default: only the 3 image pages.
+	_, envOff := setup(t, nil)
+	pages, err := (source{}).Pages(envOff, "xugou/chapter/u1")
+	if err != nil || len(pages) != 3 {
+		t.Fatalf("Pages(off) = %d, %v", len(pages), err)
+	}
+
+	// Enabled: appends comments text page.
+	_, envOn := setup(t, map[string]string{commentsPref: "true"})
+	pages, err = (source{}).Pages(envOn, "xugou/chapter/u1")
+	if err != nil || len(pages) != 4 {
+		t.Fatalf("Pages(on) = %d, %v", len(pages), err)
+	}
+	want := &sdk.TextPage{Title: "章末吐槽：", Lines: []string{"第一条吐槽", "第二条吐槽"}}
+	if !reflect.DeepEqual(pages[3].Text, want) || pages[3].URL != "" {
+		t.Fatalf("comments page = %+v, want text %+v", pages[3], want)
+	}
+
+	// Empty list yields "没有吐槽".
+	pages, err = (source{}).Pages(envOn, "xugou/chapter/u-empty")
+	if err != nil || len(pages) != 4 {
+		t.Fatalf("Pages(empty) = %d, %v", len(pages), err)
+	}
+	if got := pages[3].Text; got == nil || !reflect.DeepEqual(got.Lines, []string{"没有吐槽"}) {
+		t.Fatalf("empty comments page = %+v", got)
+	}
+
+	// Roast endpoint error does not fail image pages.
+	pages, err = (source{}).Pages(envOn, "xugou/chapter/u-err")
+	if err != nil || len(pages) != 3 {
+		t.Fatalf("Pages(err) = %d, %v (want 3 image pages)", len(pages), err)
 	}
 }
