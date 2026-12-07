@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +31,8 @@ const (
 	pageSize        = 21
 	chapterPageSize = 500
 	commentsPref    = "comments"
+	commentsReverse = "comments_reverse"
+	commentsBlock   = "comments_block"
 
 	// The chapter API caps mobile user agents at five pages.
 	userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/113.0.0.0 Safari/537.36"
@@ -41,7 +44,7 @@ const (
 var icon []byte
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.1.0", Sources: []sdk.Source{source{}}, Icon: icon})
+	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.2.0", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
@@ -51,6 +54,7 @@ type source struct{}
 var mirrors = []sdk.Option{
 	{Value: "www.copy3000.com", Name: "copy3000.com"},
 	{Value: "www.copy4000.com", Name: "copy4000.com"},
+	{Value: "www.copy5000.com", Name: "copy5000.com"},
 }
 
 var sortFilter = sdk.Field{Key: "ordering", Type: sdk.FieldSelect, Name: "排序（搜索时无效）", Options: []sdk.Option{
@@ -66,8 +70,8 @@ func (source) Info() sdk.SourceInfo {
 	return sdk.SourceInfo{
 		Key: "copymanga", Name: "拷贝漫画", Lang: "zh", NSFW: true,
 		// The copy3000 extension's id. The older copy20 extension's
-		// (6696312508930833206) is not claimed: its URL forms are unknown,
-		// and a claimed id is also what exports would be written under.
+		// (6696312508930833206) used two chapter URL forms across versions.
+		// Do not claim it until Shiki can reconcile those identities exactly.
 		MihonIDs:  []int64{7238667504044899585},
 		Hosts:     hosts,
 		RateLimit: 10,
@@ -80,6 +84,10 @@ func (source) Info() sdk.SourceInfo {
 				Summary: "访问不了时换一个", Options: mirrors},
 			{Key: commentsPref, Type: sdk.FieldToggle, Name: "章末吐槽页",
 				Summary: "在每话末尾附加一页读者吐槽；修改后对未缓存的章节立即生效。"},
+			{Key: commentsReverse, Type: sdk.FieldToggle, Name: "倒序显示吐槽",
+				Summary: "反转章末吐槽的原始顺序。"},
+			{Key: commentsBlock, Type: sdk.FieldText, Name: "吐槽屏蔽正则",
+				Summary: "隐藏匹配的吐槽（Go/RE2 语法）；留空或无效时不屏蔽。"},
 		},
 	}
 }
@@ -155,10 +163,11 @@ type comic struct {
 	Theme    []named `json:"theme"`
 }
 
-func (c comic) manga() sdk.Manga {
+func (c comic) manga(mirror string) sdk.Manga {
 	return sdk.Manga{
 		URL: "/comic/" + c.PathWord, Title: c.Name, Author: strings.Join(names(c.Author), ", "),
 		Genres: names(c.Theme), ThumbnailURL: c.Cover,
+		WebURL: "https://" + mirror + "/comic/" + url.PathEscape(c.PathWord),
 	}
 }
 
@@ -171,8 +180,8 @@ type detailComic struct {
 	} `json:"status"`
 }
 
-func (c detailComic) manga() sdk.Manga {
-	m := c.comic.manga()
+func (c detailComic) manga(mirror string) sdk.Manga {
+	m := c.comic.manga(mirror)
 	m.Description = c.Brief
 	if v := c.Status.Value; v != nil {
 		switch *v {
@@ -199,7 +208,7 @@ func listing[T any](env *sdk.Env, path string, q url.Values, pick func(T) comic)
 	}
 	out := sdk.MangaPage{HasNext: p.hasNext()}
 	for _, it := range p.List {
-		out.Manga = append(out.Manga, pick(it).manga())
+		out.Manga = append(out.Manga, pick(it).manga(env.Pref("mirror")))
 	}
 	return out, nil
 }
@@ -263,7 +272,7 @@ func (source) Details(env *sdk.Env, mangaURL string) (sdk.Manga, error) {
 	if err != nil {
 		return sdk.Manga{}, err
 	}
-	return d.Comic.manga(), nil
+	return d.Comic.manga(env.Pref("mirror")), nil
 }
 
 type chapterInfo struct {
@@ -385,18 +394,25 @@ func chapterComments(env *sdk.Env, uuid string) ([]string, error) {
 	if err := get(env, "roasts", q, &p); err != nil {
 		return nil, err
 	}
+	var block *regexp.Regexp
+	if pattern := env.Pref(commentsBlock); pattern != "" {
+		block, _ = regexp.Compile(pattern)
+	}
 	var out []string
 	for _, it := range p.List {
 		text := strings.TrimSpace(it.Comment)
 		if text == "" {
 			text = strings.TrimSpace(it.Roast)
 		}
-		if text != "" {
+		if text != "" && (block == nil || !block.MatchString(text)) {
 			out = append(out, text)
 		}
 	}
 	if len(out) == 0 {
 		return []string{"没有吐槽"}, nil
+	}
+	if env.Pref(commentsReverse) == "true" {
+		slices.Reverse(out)
 	}
 	return out, nil
 }

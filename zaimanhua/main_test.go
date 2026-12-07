@@ -254,7 +254,7 @@ func TestURLForms(t *testing.T) {
 func TestDetails(t *testing.T) {
 	_, env := setup(t)
 	m, err := source{}.Details(env, "101")
-	want := sdk.Manga{URL: "101", Title: "虚构之书", Author: "作者甲", Description: "一段简介", Genres: []string{"冒险", "热血"},
+	want := sdk.Manga{URL: "101", WebURL: "https://m.zaimanhua.com/pages/comic/detail?id=101", Title: "虚构之书", Author: "作者甲", Description: "一段简介", Genres: []string{"冒险", "热血"},
 		Status: sdk.StatusOngoing, ThumbnailURL: "https://images.fiction.test/101.jpg"}
 	if err != nil || !reflect.DeepEqual(m, want) {
 		t.Fatalf("details = %+v, %v", m, err)
