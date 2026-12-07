@@ -44,7 +44,7 @@ const (
 var icon []byte
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.2.0", Sources: []sdk.Source{source{}}, Icon: icon})
+	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.3.0", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
@@ -69,10 +69,12 @@ func (source) Info() sdk.SourceInfo {
 	}
 	return sdk.SourceInfo{
 		Key: "copymanga", Name: "拷贝漫画", Lang: "zh", NSFW: true,
-		// The copy3000 extension's id. The older copy20 extension's
-		// (6696312508930833206) used two chapter URL forms across versions.
-		// Do not claim it until Shiki can reconcile those identities exactly.
-		MihonIDs:  []int64{7238667504044899585},
+		// Export to Copy3000. A host that understands this separate alias
+		// can also adopt old Copy20 rows and normalize their UUID paths.
+		MihonIDs: []int64{7238667504044899585},
+		MihonImportAliases: []sdk.MihonImportAlias{
+			{ID: 6696312508930833206, ChapterURLRule: sdk.MihonChapterComicUUIDPath},
+		},
 		Hosts:     hosts,
 		RateLimit: 10,
 		// Covers are fetched with the API's user agent, as Mihon does.

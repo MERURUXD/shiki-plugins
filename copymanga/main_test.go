@@ -266,8 +266,13 @@ func TestMirror(t *testing.T) {
 }
 
 func TestMihonIDs(t *testing.T) {
-	if ids := (source{}).Info().MihonIDs; !reflect.DeepEqual(ids, []int64{7238667504044899585}) {
+	info := (source{}).Info()
+	if ids := info.MihonIDs; !reflect.DeepEqual(ids, []int64{7238667504044899585}) {
 		t.Fatalf("mihon ids = %v", ids)
+	}
+	want := []sdk.MihonImportAlias{{ID: 6696312508930833206, ChapterURLRule: sdk.MihonChapterComicUUIDPath}}
+	if !reflect.DeepEqual(info.MihonImportAliases, want) {
+		t.Fatalf("mihon import aliases = %+v", info.MihonImportAliases)
 	}
 }
 
