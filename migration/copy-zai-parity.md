@@ -15,7 +15,7 @@
 - 当前发布的 [v1.6.88 APK][apk]：普通作品为 `/comic/<path_word>`，普通章节为 `<path_word>/chapter/<uuid>`。也可能有独立的评论伪章节，不是普通图页。
 - 随仓库提供的 [1.4.52 Tachidesk Smali][smali]：普通章节为 `/comic/<path_word>/chapter/<uuid>`，前面多了 `/comic/`。
 
-两个图页入口都能解析，但 Shiki 刷新按完整章节 URL 做身份匹配，不能靠页面能打开就宣称进度兼容。不能直接把该 ID 加到清单。后续应在导入、认领已有来源、刷新三条路径验证同一作品下相同 `path_word` 和 `uuid` 的等价形式；同时检查不同 UUID、评论伪章节不会被合并。现有 Copy3000 源 ID 和导出行为不变。
+拷贝漫画 1.3.0 用独立的「仅导入别名」声明 Copy20。支持该声明的新 Shiki 可以认领已经导入的旧书库，且只在作品路径与章节 UUID 都吻合时合并。旧版 Shiki 忽略这个声明，不会误认领；需要升级服务端后再安装或更新插件。导出仍使用 Copy3000 ID，评论伪章节不会被转换成漫画图页。
 
 [index]: https://github.com/LittleSurvival/copymanga-copy20/blob/cdead965d37cdd54e27ec974686aff4a9ee47d3d/index.min.json
 [apk]: https://github.com/LittleSurvival/copymanga-copy20/blob/cdead965d37cdd54e27ec974686aff4a9ee47d3d/apk/tachiyomi-zh.copymanga-v1.6.88.apk
