@@ -1,6 +1,6 @@
 Shiki plugins
 
-The sources in this repository are Go ports of Mihon (Tachiyomi) extensions,
+The original two sources in this repository are Go ports of Mihon (Tachiyomi) extensions,
 rewritten against the Shiki plugin SDK:
 
 - zaimanhua: ported from keiyoushi/extensions-source, src/zh/zaimanhua
@@ -9,5 +9,14 @@ rewritten against the Shiki plugin SDK:
   (https://github.com/aar0u/manga-extensions), Apache License 2.0, itself
   a fork of keiyoushi/extensions-source.
 
-Both are distributed under the Apache License 2.0; see LICENSE. Each ported
+Both originals are distributed under the Apache License 2.0; see LICENSE. Each ported
 file states what changed from the original.
+
+The Chinese trial source adapters are derived from (or independently implement
+the public source contracts of) the corresponding Keiyoushi extensions.
+Upstream source: https://github.com/keiyoushi/extensions-source at
+c9a6cffc8f20150359f59372dc176afb83afe52d (Apache License 2.0).
+See individual README files and migration/keiyoushi-zh.md for paths, differences,
+and content-level limitations. No upstream comic art is bundled.
+xkcd comic art and CQD's Chinese translation retain CC BY-NC 2.5;
+their use is noncommercial, separate from this repository's code license.
