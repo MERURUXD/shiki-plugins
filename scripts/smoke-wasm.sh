@@ -9,7 +9,7 @@ fi
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 shiki="$(cd -- "$1" && pwd -P)"
 export SHIKI_SMOKE_WASM="$(cd -- "$2" && pwd -P)"
-manifest="${3:-$root/migration/pilot-smoke.json}"
+manifest="${3:-$root/migration/keiyoushi-zh-smoke.json}"
 if [[ ! -f $manifest ]]; then
   printf 'Fixture manifest not found: %s (pass it as the third argument)\n' "$manifest" >&2
   exit 2
