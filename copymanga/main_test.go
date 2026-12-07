@@ -40,9 +40,11 @@ func (f *fakeAPI) handler() http.Handler {
 	mux.HandleFunc("GET "+api+"comics", func(w http.ResponseWriter, r *http.Request) {
 		results(w, `{"total":42,"limit":21,"offset":`+r.URL.Query().Get("offset")+`,"list":[`+listItem+`]}`)
 	})
-	mux.HandleFunc("GET /api.copy4000.com/api/v3/comics", func(w http.ResponseWriter, r *http.Request) {
-		results(w, `{"total":1,"limit":21,"offset":0,"list":[`+listItem+`]}`)
-	})
+	for _, domain := range []string{"api.copy4000.com", "api.copy5000.com"} {
+		mux.HandleFunc("GET /"+domain+"/api/v3/comics", func(w http.ResponseWriter, r *http.Request) {
+			results(w, `{"total":1,"limit":21,"offset":0,"list":[`+listItem+`]}`)
+		})
+	}
 	mux.HandleFunc("GET "+api+"update/newest", func(w http.ResponseWriter, r *http.Request) {
 		results(w, `{"total":21,"limit":21,"offset":0,"list":[{"name":"x","comic":`+listItem+`}]}`)
 	})
@@ -152,7 +154,7 @@ func TestURLForms(t *testing.T) {
 func TestDetails(t *testing.T) {
 	_, env := setup(t, nil)
 	m, err := source{}.Details(env, "/comic/xugou")
-	want := sdk.Manga{URL: "/comic/xugou", Title: "虚构之书", Author: "作者甲", Description: "一段简介", Genres: []string{"冒险"},
+	want := sdk.Manga{URL: "/comic/xugou", WebURL: "https://www.copy3000.com/comic/xugou", Title: "虚构之书", Author: "作者甲", Description: "一段简介", Genres: []string{"冒险"},
 		Status: sdk.StatusCompleted, ThumbnailURL: "https://images.fiction.test/xugou.jpg"}
 	if err != nil || !reflect.DeepEqual(m, want) {
 		t.Fatalf("details = %+v, %v", m, err)
@@ -227,7 +229,7 @@ func TestListings(t *testing.T) {
 	}
 	p, err := src.Popular(env, 1)
 	check("popular", p, err, 1, true, "/api.copy3000.com/api/v3/comics?_update=true&free_type=1&limit=21&offset=0&ordering=-popular")
-	want := sdk.Manga{URL: "/comic/xugou", Title: "虚构之书", Author: "作者甲, 作者乙", Genres: []string{"冒险"}, ThumbnailURL: "https://images.fiction.test/xugou.jpg"}
+	want := sdk.Manga{URL: "/comic/xugou", WebURL: "https://www.copy3000.com/comic/xugou", Title: "虚构之书", Author: "作者甲, 作者乙", Genres: []string{"冒险"}, ThumbnailURL: "https://images.fiction.test/xugou.jpg"}
 	if !reflect.DeepEqual(p.Manga[0], want) {
 		t.Errorf("listed manga = %+v", p.Manga[0])
 	}
@@ -245,14 +247,20 @@ func TestListings(t *testing.T) {
 }
 
 func TestMirror(t *testing.T) {
-	f, env := setup(t, map[string]string{"mirror": "www.copy4000.com"})
-	if p, err := (source{}).Popular(env, 1); err != nil || len(p.Manga) != 1 {
-		t.Fatalf("popular = %+v, %v", p, err)
+	for _, domain := range []string{"copy4000.com", "copy5000.com"} {
+		f, env := setup(t, map[string]string{"mirror": "www." + domain})
+		p, err := (source{}).Popular(env, 1)
+		if err != nil || len(p.Manga) != 1 {
+			t.Fatalf("popular = %+v, %v", p, err)
+		}
+		if p.Manga[0].WebURL != "https://www."+domain+"/comic/xugou" || p.Manga[0].URL != "/comic/xugou" {
+			t.Fatalf("mirror changed stored identity or did not change the browser link: %+v", p.Manga[0])
+		}
+		if got := f.requests(); got[0] != "/api."+domain+"/api/v3/comics?_update=true&free_type=1&limit=21&offset=0&ordering=-popular" {
+			t.Fatalf("requests = %q", got)
+		}
 	}
-	if got := f.requests(); got[0] != "/api.copy4000.com/api/v3/comics?_update=true&free_type=1&limit=21&offset=0&ordering=-popular" {
-		t.Fatalf("requests = %q", got)
-	}
-	if hosts := (source{}).Info().Hosts; !reflect.DeepEqual(hosts, []string{"api.copy3000.com", "api.copy4000.com"}) {
+	if hosts := (source{}).Info().Hosts; !reflect.DeepEqual(hosts, []string{"api.copy3000.com", "api.copy4000.com", "api.copy5000.com"}) {
 		t.Fatalf("hosts = %q", hosts)
 	}
 }
@@ -295,5 +303,28 @@ func TestCommentsPage(t *testing.T) {
 	pages, err = (source{}).Pages(envOn, "xugou/chapter/u-err")
 	if err != nil || len(pages) != 3 {
 		t.Fatalf("Pages(err) = %d, %v (want 3 image pages)", len(pages), err)
+	}
+}
+
+func TestCommentDisplayPreferences(t *testing.T) {
+	for _, tt := range []struct {
+		name, pattern, reverse string
+		want                   []string
+	}{
+		{"reverse", "", "true", []string{"第二条吐槽", "第一条吐槽"}},
+		{"block", "^第一", "false", []string{"第二条吐槽"}},
+		{"block all", ".", "true", []string{"没有吐槽"}},
+		{"invalid pattern", "[", "false", []string{"第一条吐槽", "第二条吐槽"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, env := setup(t, map[string]string{commentsPref: "true", commentsBlock: tt.pattern, commentsReverse: tt.reverse})
+			pages, err := (source{}).Pages(env, "xugou/chapter/u1")
+			if err != nil || len(pages) != 4 || pages[0].URL != "https://images.fiction.test/a.webp" {
+				t.Fatalf("pages = %+v, %v", pages, err)
+			}
+			if page := pages[3].Text; page == nil || !reflect.DeepEqual(page.Lines, tt.want) {
+				t.Fatalf("comments = %+v, want %q", page, tt.want)
+			}
+		})
 	}
 }

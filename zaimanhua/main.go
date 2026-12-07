@@ -46,7 +46,7 @@ const (
 var icon []byte
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.2.0", Sources: []sdk.Source{source{}}, Icon: icon})
+	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.3.0", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
@@ -275,6 +275,10 @@ type item struct {
 	Types   string `json:"types"`
 }
 
+func mangaWebURL(id string) string {
+	return "https://m.zaimanhua.com/pages/comic/detail?" + query("id", id)
+}
+
 func (it item) manga() sdk.Manga {
 	id := it.ComicID
 	if id == 0 {
@@ -285,7 +289,7 @@ func (it item) manga() sdk.Manga {
 		title = it.Name
 	}
 	return sdk.Manga{
-		URL: strconv.FormatInt(id, 10), Title: title, Author: strings.Join(splitList(it.Authors), ", "),
+		URL: strconv.FormatInt(id, 10), WebURL: mangaWebURL(strconv.FormatInt(id, 10)), Title: title, Author: strings.Join(splitList(it.Authors), ", "),
 		Genres: splitList(it.Types), Status: parseStatus(it.Status), ThumbnailURL: it.Cover,
 	}
 }
@@ -452,7 +456,7 @@ func (source) Details(env *sdk.Env, mangaURL string) (sdk.Manga, error) {
 		status = d.Status[0].Name
 	}
 	return sdk.Manga{
-		URL: id, Title: d.Title, Author: strings.Join(tagNames(d.Authors), ", "),
+		URL: id, WebURL: mangaWebURL(id), Title: d.Title, Author: strings.Join(tagNames(d.Authors), ", "),
 		Description: d.Description, Genres: tagNames(d.Types), Status: parseStatus(status), ThumbnailURL: d.Cover,
 	}, nil
 }
