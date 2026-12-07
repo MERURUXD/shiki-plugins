@@ -14,3 +14,18 @@ The SDK is taken from the sibling checkout (`replace` in `go.mod`).
 
 Licensed under the Apache License 2.0; see `LICENSE` and `NOTICE` for where
 each source was ported from.
+
+## Keiyoushi Chinese source trial
+
+The trial source directories and their [fixture manifest](migration/keiyoushi-zh-smoke.json)
+are identified by their exact upstream paths and public-only limitations. See the
+[trial report](migration/keiyoushi-zh.md) and the [migration skill](skills/shiki-source-migration/SKILL.md).
+The production PowerShell list is unchanged. None of the trial commands publishes
+a repository or uses a production signing key.
+
+```bash
+out="$(mktemp -d)"
+trap 'rm -rf -- "$out"' EXIT
+bash scripts/check-plugins.sh --shiki ../shiki --wasm-out "$out/wasm"
+bash scripts/smoke-wasm.sh ../shiki "$out/wasm" migration/keiyoushi-zh-smoke.json
+```

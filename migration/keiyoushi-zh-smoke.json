@@ -1,0 +1,147 @@
+[
+  {
+    "id": "bh3",
+    "source": "bh3",
+    "query": "虚构",
+    "mangaURL": "/book/1234",
+    "chapterURL": "/book/1234/2",
+    "firstPageURL": "https://act-webstatic.mihoyo.com/new_static_v2/comic/fixture/page1.jpg",
+    "popularHasNext": false,
+    "searchHasNext": false,
+    "allowMissingAuthor": true,
+    "mihonIds": [],
+    "routes": {
+      "GET comic.bh3.com/book?": "bh3/testdata/catalog.html",
+      "GET comic.bh3.com/book/1234?": "bh3/testdata/details.html",
+      "GET comic.bh3.com/book/1234/get_chapter?": "bh3/testdata/chapters.json",
+      "GET comic.bh3.com/book/1234/2?": "bh3/testdata/episode.html"
+    }
+  },
+  {
+    "id": "digimonweb",
+    "source": "digimonweb-zh",
+    "query": "冒險",
+    "mangaURL": "/digimondreamers/cn/",
+    "chapterURL": "/digimondreamers/cn/ep_006/",
+    "firstPageURL": "https://digimon.net/digimondreamers/images/cn/comic/ep_006/img_comic_01.jpg",
+    "popularHasNext": false,
+    "searchHasNext": false,
+    "allowMissingAuthor": true,
+    "mihonIds": [
+      3133590428988410706
+    ],
+    "routes": {
+      "GET digimon.net/digimondreamers/cn/?": "digimonweb/testdata/catalog.html",
+      "GET digimon.net/digimondreamers/cn/ep_006/?": "digimonweb/testdata/episode.html"
+    }
+  },
+  {
+    "id": "dongmanmanhua",
+    "source": "dongmanmanhua",
+    "query": "画册",
+    "mangaURL": "/FANTASY/fictional/list?title_no=17",
+    "chapterURL": "/FANTASY/fictional/episode-1/viewer?title_no=17&episode_no=9",
+    "firstPageURL": "https://cdn.dongmanmanhua.cn/fixture/a.png",
+    "popularHasNext": false,
+    "searchHasNext": false,
+    "allowMissingAuthor": true,
+    "mihonIds": [],
+    "routes": {
+      "GET www.dongmanmanhua.cn/dailySchedule?": "dongmanmanhua/testdata/catalog.html",
+      "GET www.dongmanmanhua.cn/search?keyword=%E7%94%BB%E5%86%8C": "dongmanmanhua/testdata/catalog.html",
+      "GET www.dongmanmanhua.cn/FANTASY/fictional/list?title_no=17": "dongmanmanhua/testdata/detail.html",
+      "GET www.dongmanmanhua.cn/FANTASY/fictional/episode-1/viewer?title_no=17&episode_no=9": "dongmanmanhua/testdata/chapter.html"
+    }
+  },
+  {
+    "id": "manhuashe",
+    "source": "manhuashe",
+    "query": "虚构",
+    "mangaURL": "/comic_100.html",
+    "chapterURL": "/chapter_100_501.html",
+    "firstPageURL": "https://manhua.5um.net/tests/page-1.webp",
+    "popularHasNext": true,
+    "searchHasNext": true,
+    "allowMissingAuthor": true,
+    "mihonIds": [
+      6230622879116184108
+    ],
+    "routes": {
+      "GET www.311s.com/category/order/hits/page/1?": "manhuashe/testdata/catalog.html",
+      "GET www.311s.com/search/%E8%99%9A%E6%9E%84/1?": "manhuashe/testdata/catalog.html",
+      "GET www.311s.com/comic_100.html?": "manhuashe/testdata/detail.html",
+      "GET www.311s.com/chapter_100_501.html?": "manhuashe/testdata/pages.html"
+    }
+  },
+  {
+    "id": "terrahistoricus",
+    "source": "terrahistoricus",
+    "query": "泰拉",
+    "mangaURL": "/api/comic/fictional-1",
+    "chapterURL": "/api/comic/fictional-1/episode/new",
+    "firstPageURL": "https://res01.hycdn.cn/fictitious/comic/fixture/page1.jpg",
+    "popularHasNext": true,
+    "searchHasNext": true,
+    "allowMissingAuthor": true,
+    "mihonIds": [],
+    "routes": {
+      "GET comic.hypergryph.com/api/comic?topicKey=terra-historicus": "terrahistoricus/testdata/list.json",
+      "GET comic.hypergryph.com/api/comic/fictional-1?": "terrahistoricus/testdata/details.json",
+      "GET comic.hypergryph.com/api/comic/fictional-1/episode/new?": "terrahistoricus/testdata/episode.json",
+      "GET comic.hypergryph.com/api/comic/fictional-1/episode/new/page?pageNum=1": "terrahistoricus/testdata/page1.json",
+      "GET comic.hypergryph.com/api/comic/fictional-1/episode/new/page?pageNum=2": "terrahistoricus/testdata/page2.json"
+    }
+  },
+  {
+    "id": "woaimanhua",
+    "source": "woaimanhua",
+    "query": "画册 + 日常",
+    "mangaURL": "/book/mh10",
+    "chapterURL": "/chapter/10-33",
+    "firstPageURL": "https://tu.petatt.cn/shiki-test/page-1.jpg",
+    "popularHasNext": false,
+    "searchHasNext": false,
+    "allowMissingAuthor": true,
+    "mihonIds": [],
+    "routes": {
+      "GET www.woimh.com/rank": "woaimanhua/testdata/rank.html",
+      "GET www.woimh.com/search": "woaimanhua/testdata/search.html",
+      "GET www.woimh.com/book/mh10?": "woaimanhua/testdata/book.html",
+      "GET www.woimh.com/chapter/10-33?": "woaimanhua/testdata/chapter.html"
+    }
+  },
+  {
+    "id": "xkcdtw",
+    "source": "xkcdtw",
+    "query": "XKCD",
+    "mangaURL": "SINGLE",
+    "chapterURL": "/107",
+    "firstPageURL": "https://xkcd.tw/strip/test-107.png",
+    "popularHasNext": false,
+    "searchHasNext": false,
+    "allowMissingAuthor": true,
+    "mihonIds": [],
+    "routes": {
+      "GET xkcd.tw/api/strips.json?": "xkcdtw/testdata/strips.json"
+    }
+  },
+  {
+    "id": "zazhimi",
+    "source": "zazhimi",
+    "query": "虚构",
+    "mangaURL": "/show.php?a=100",
+    "chapterURL": "/show.php?a=100",
+    "firstPageURL": "https://img2020.zazhimi.net/fictional/001.jpg",
+    "popularHasNext": false,
+    "searchHasNext": false,
+    "allowMissingAuthor": true,
+    "mihonIds": [
+      6466445276541048432
+    ],
+    "routes": {
+      "GET android2026.zazhimi.net/api/index.php?p=1&s=20": "zazhimi/testdata/list.json",
+      "GET android2026.zazhimi.net/api/search.php?k=%E8%99%9A%E6%9E%84&p=1&s=20": "zazhimi/testdata/search.json",
+      "GET android2026.zazhimi.net/api/show.php?a=100": "zazhimi/testdata/issue.json"
+    }
+  }
+]
