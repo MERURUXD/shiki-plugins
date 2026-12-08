@@ -1,0 +1,7 @@
+{
+  "code": 200,
+  "results": {
+    "total": 1, "limit": 500, "offset": 0,
+    "list": [{"uuid": "u1", "name": "第1话", "index": 0, "comic_path_word": "xugou", "group_path_word": "default", "datetime_created": "2024-03-01"}]
+  }
+}

@@ -1,0 +1,76 @@
+name: Code review
+
+# Use the base workflow to review Git objects. The PR tree is never executed.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    if: >-
+      (github.event_name == 'pull_request_target'
+       && github.event.pull_request.base.ref == github.event.repository.default_branch
+       && github.event.pull_request.head.repo.full_name == github.repository
+       && !github.event.pull_request.draft)
+      || (github.event_name == 'issue_comment'
+          && github.event.issue.pull_request
+          && github.event.comment.user.type != 'Bot'
+          && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+          && github.event.comment.body == '/open-code-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: code-review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    env:
+      HAS_MODEL: ${{ secrets.OCR_LLM_URL != '' && secrets.OCR_LLM_AUTH_TOKEN != '' && vars.OCR_LLM_MODEL != '' }}
+    steps:
+      - name: Check model settings
+        if: env.HAS_MODEL != 'true'
+        run: echo '::warning::Review requires OCR_LLM_URL, OCR_LLM_AUTH_TOKEN and OCR_LLM_MODEL.'
+      - name: Resolve pull request
+        id: pr
+        if: env.HAS_MODEL == 'true'
+        # actions/github-script v9.0.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+            const sameRepo = pr.head.repo?.full_name === pr.base.repo.full_name;
+            core.setOutput('same_repo', String(sameRepo));
+            core.setOutput('base_ref', pr.base.ref);
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('title', pr.title);
+            if (!sameRepo) core.notice('Fork reviews do not use the private model credential.');
+      - name: Review
+        if: env.HAS_MODEL == 'true' && steps.pr.outputs.same_repo == 'true'
+        # alibaba/open-code-review v1.14.6, as pinned by Shiki
+        uses: alibaba/open-code-review@9791d18ca4efa33e750492351ca764d655128d81
+        with:
+          ocr_version: '1.14.6'
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
+          llm_model: ${{ vars.OCR_LLM_MODEL }}
+          llm_use_anthropic: ${{ vars.OCR_LLM_USE_ANTHROPIC || 'false' }}
+          llm_extra_body: ${{ vars.OCR_LLM_EXTRA_BODY || '{}' }}
+          language: Chinese
+          background: ${{ steps.pr.outputs.title }}
+          base_ref: ${{ steps.pr.outputs.base_ref }}
+          head_sha: ${{ steps.pr.outputs.head_sha }}
+          sticky_summary: 'true'
+          checkpoint_range: 'true'
+          incremental: 'true'
+          full_review: ${{ github.event_name == 'issue_comment' && 'true' || 'false' }}
+          upload_artifacts: 'false'
+          effort: medium
+          route_severity_below: low

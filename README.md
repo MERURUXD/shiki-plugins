@@ -1,31 +1,46 @@
 # Shiki plugins
 
-Source plugins for [Shiki](../shiki): 再漫画 (`zaimanhua`) and 拷贝漫画
-(`copymanga`). Each is a Go `main` package built against the Shiki SDK into a
-WebAssembly module.
+[简体中文](README.zh-CN.md)
 
-- Test natively: `CGO_ENABLED=0 go test ./...` (fictional responses from
-  `httptest`, no network).
-- Build and sign a repository: `./build.ps1` writes the modules,
-  `index.json` and `index.json.sig` to `dist/`. See the script for creating
-  the signing key, which stays out of Git.
+Source plugins for [Shiki](https://github.com/MERURUXD/shiki), a manga library server. Each plugin adapts an upstream catalog and reader using the Shiki Go SDK. Shiki runs the plugins as WASI modules.
 
-The SDK is taken from the sibling checkout (`replace` in `go.mod`).
+## Install and update
 
-Licensed under the Apache License 2.0; see `LICENSE` and `NOTICE` for where
-each source was ported from.
+1. Obtain the HTTPS URL of a signed `index.json` and the corresponding Ed25519 public key from your repository operator. Confirm the key through a trusted channel.
+2. As a Shiki administrator, add the repository with that URL and public key. Select a plugin from the index and install it.
+3. To update, refresh the same repository and apply the available update to the installed plugin.
 
-## Keiyoushi Chinese source trial
+The GitHub repository contains the plugin source code. Ask your operator for an installation URL. Administrators using the API can use `POST /api/v1/repos`, `POST /api/v1/plugins`, `POST /api/v1/repos/{id}/refresh`, and `POST /api/v1/plugins/{id}/update`. [Shiki API types](https://github.com/MERURUXD/shiki/blob/main/api/api.go)
 
-The trial source directories and their [fixture manifest](migration/keiyoushi-zh-smoke.json)
-are identified by their exact upstream paths and public-only limitations. See the
-[trial report](migration/keiyoushi-zh.md) and the [migration skill](skills/shiki-source-migration/SKILL.md).
-The production PowerShell list is unchanged. None of the trial commands publishes
-a repository or uses a production signing key.
+## Plugins
 
-```bash
-out="$(mktemp -d)"
-trap 'rm -rf -- "$out"' EXIT
-bash scripts/check-plugins.sh --shiki ../shiki --wasm-out "$out/wasm"
-bash scripts/smoke-wasm.sh ../shiki "$out/wasm" migration/keiyoushi-zh-smoke.json
-```
+Versions and languages come from the manifests in this checkout. **Release eligible** means the plugin is included in the signed release build. **Experimental** means the plugin is available for development and fixture testing. **Paused** and **deprecated** entries remain in the catalog for reference. Check the operator's signed index for the versions you can actually install.
+
+<!-- pluginctl:catalog:start -->
+
+| Source | Source key | Version | Language | Status |
+| --- | --- | --- | --- | --- |
+| [《崩坏3》IP站](plugins/bh3/) | `bh3` | 1.0.0 | `zh` | Experimental |
+| [拷贝漫画](plugins/copymanga/) | `copymanga` | 1.3.0 | `zh` | Release eligible |
+| [Digimon Web](plugins/digimonweb/) | `digimonweb-zh` | 1.0.0 | `zh` | Experimental |
+| [咚漫](plugins/dongmanmanhua/) | `dongmanmanhua` | 1.0.0 | `zh` | Experimental |
+| [漫画社](plugins/manhuashe/) | `manhuashe` | 1.0.0 | `zh` | Experimental |
+| [泰拉记事社](plugins/terrahistoricus/) | `terrahistoricus` | 1.0.0 | `zh` | Experimental |
+| [我爱漫画](plugins/woaimanhua/) | `woaimanhua` | 1.0.0 | `zh` | Experimental |
+| [xkcd 中文翻譯](plugins/xkcdtw/) | `xkcdtw` | 1.0.0 | `zh-Hant` | Experimental |
+| [再漫画](plugins/zaimanhua/) | `zaimanhua` | 1.3.0 | `zh` | Release eligible |
+| [杂志迷](plugins/zazhimi/) | `zazhimi` | 1.0.0 | `zh` | Experimental |
+
+<!-- pluginctl:catalog:end -->
+
+## Compatibility
+
+Use a Shiki server with the ABI and manifest features required by the plugin. The build checks this checkout against a pinned Shiki runtime. Each plugin's README describes its supported backup identities, settings, and upstream access limits. Actual browsing and reading depend on the upstream service.
+
+## Develop and contribute
+
+Run `go run ./cmd/pluginctl check` to verify the checkout. Read the [contribution guide](CONTRIBUTING.md) for private dependency access, local Shiki development, fixtures, and the release process. Report bugs through [GitHub Issues](https://github.com/MERURUXD/shiki-plugins/issues) if you have repository access. Include the plugin ID, version, and a reproduction with credentials removed.
+
+## License
+
+Plugin code is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and each plugin's README for upstream attributions and separate terms covering source media.

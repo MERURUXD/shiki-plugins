@@ -1,0 +1,121 @@
+name: Prepare signed plugin repository
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Prepare a signed repository using the configured release history.
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: inputs.confirm && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: plugin-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GOPRIVATE: github.com/MERURUXD/shiki
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      SHIKI_RELEASE_PUBLIC_KEY: ${{ vars.SHIKI_RELEASE_PUBLIC_KEY }}
+    steps:
+      - name: Authorize release preparation
+        # actions/github-script v9.0.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        env:
+          RELEASE_ACTORS: ${{ vars.SHIKI_RELEASE_AUTHORIZED_ACTORS }}
+          RELEASE_ACTOR: ${{ github.actor }}
+          RELEASE_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        with:
+          script: |
+            const actors = (process.env.RELEASE_ACTORS || '').split(',').map(actor => actor.trim().toLowerCase());
+            if (!actors.every(actor => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(actor))) {
+              throw new Error('Configure SHIKI_RELEASE_AUTHORIZED_ACTORS with comma-separated GitHub usernames.');
+            }
+            const invoking = [process.env.RELEASE_ACTOR, process.env.RELEASE_TRIGGERING_ACTOR];
+            if (!invoking.every(actor => actor && actors.includes(actor.toLowerCase()))) {
+              throw new Error('The dispatcher and any re-run initiator must be approved release actors.');
+            }
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Resolve pinned private dependencies
+        uses: ./.github/actions/fetch-shiki
+        with:
+          token: ${{ secrets.SHIKI_READ_TOKEN }}
+      - name: Build pluginctl
+        run: go build -trimpath -o "$RUNNER_TEMP/pluginctl" ./cmd/pluginctl
+      - name: Validate release history configuration
+        env:
+          BASELINE_REPOSITORY: ${{ vars.SHIKI_RELEASE_BASELINE_REPOSITORY }}
+          BASELINE_COMMIT: ${{ vars.SHIKI_RELEASE_BASELINE_COMMIT }}
+          BASELINE_TOKEN_PRESENT: ${{ secrets.SHIKI_RELEASE_BASELINE_TOKEN != '' }}
+        run: |
+          if [[ ! "$BASELINE_REPOSITORY" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo '::error::Set SHIKI_RELEASE_BASELINE_REPOSITORY to the maintainer-controlled history repository.'
+            exit 1
+          fi
+          if [[ ! "$BASELINE_COMMIT" =~ ^[a-f0-9]{40}$ ]]; then
+            echo '::error::Set SHIKI_RELEASE_BASELINE_COMMIT to the exact full commit SHA.'
+            exit 1
+          fi
+          if [[ -z "$SHIKI_RELEASE_PUBLIC_KEY" ]]; then
+            echo '::error::Set SHIKI_RELEASE_PUBLIC_KEY to the trusted repository public key.'
+            exit 1
+          fi
+          if [[ "$BASELINE_TOKEN_PRESENT" != true ]]; then
+            echo '::error::Set SHIKI_RELEASE_BASELINE_TOKEN to the read-only history credential.'
+            exit 1
+          fi
+      - name: Check out complete publication history
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ vars.SHIKI_RELEASE_BASELINE_REPOSITORY }}
+          ref: ${{ vars.SHIKI_RELEASE_BASELINE_COMMIT }}
+          token: ${{ secrets.SHIKI_RELEASE_BASELINE_TOKEN }}
+          path: .release-baseline
+          persist-credentials: false
+      - name: Verify baseline identity and integrity
+        env:
+          BASELINE_COMMIT: ${{ vars.SHIKI_RELEASE_BASELINE_COMMIT }}
+        run: |
+          if [[ "$(git -C .release-baseline rev-parse HEAD)" != "$BASELINE_COMMIT" ]]; then
+            echo '::error::History checkout does not match the configured baseline commit.'
+            exit 1
+          fi
+          "$RUNNER_TEMP/pluginctl" verify --dir .release-baseline --public-key-env SHIKI_RELEASE_PUBLIC_KEY
+      - name: Test plugin tooling
+        run: go test -count=1 ./cmd/pluginctl ./internal/tooling
+      - name: Validate and stage every plugin with temporary signing
+        run: '"$RUNNER_TEMP/pluginctl" prepare --out "$RUNNER_TEMP/plugin-candidate"'
+      - name: Prepare signed artifacts
+        env:
+          SHIKI_RELEASE_SIGNING_KEY: ${{ secrets.SHIKI_RELEASE_SIGNING_KEY }}
+        run: >-
+          "$RUNNER_TEMP/pluginctl" package
+          --candidate "$RUNNER_TEMP/plugin-candidate"
+          --candidate-key "$RUNNER_TEMP/plugin-candidate/verification.pub"
+          --baseline .release-baseline --out dist
+          --key-env SHIKI_RELEASE_SIGNING_KEY --public-key-env SHIKI_RELEASE_PUBLIC_KEY
+      - name: Verify signed output against the trusted key
+        run: '"$RUNNER_TEMP/pluginctl" verify --dir dist --public-key-env SHIKI_RELEASE_PUBLIC_KEY'
+      - name: Upload verified release preparation artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: shiki-plugins-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error

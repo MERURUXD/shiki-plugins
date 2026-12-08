@@ -1,0 +1,10 @@
+{
+  "errno": 0,
+  "data": {
+    "data": {
+      "id": 101, "title": "虚构之书", "authors": [{"tag_name": "虚构作者"}],
+      "last_update_chapter_id": 3, "last_updatetime": 1780000000, "canRead": true,
+      "chapters": [{"title": "连载", "data": [{"chapter_id": 3, "chapter_title": "第3话"}]}]
+    }
+  }
+}

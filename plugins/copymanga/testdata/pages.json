@@ -1,0 +1,10 @@
+{
+  "code": 200,
+  "results": {
+    "chapter": {
+      "uuid": "u1",
+      "contents": [{"url": "https://images.fiction.test/c.webp"}, {"url": "https://images.fiction.test/a.webp"}, {"url": "https://images.fiction.test/b.webp"}],
+      "words": [2, 0, 1]
+    }
+  }
+}

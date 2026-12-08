@@ -1,5 +1,0 @@
-# 漫画社 (Manhuashe)
-
-Port of the [Keiyoushi extension at c9a6cff](https://github.com/keiyoushi/extensions-source/tree/c9a6cffc8f20150359f59372dc176afb83afe52d/src/zh/manhuashe) (Apache-2.0). Its Chinese source ID in the [published v2 catalog](https://github.com/keiyoushi/extensions/blob/93f0e7273d73ca719b7796e53a47fa7b1900a047/index.pb) is 6230622879116184108. The Kotlin extension saves domainless manga and chapter paths by stripping the origin; `/comic_<id>.html` and `/chapter_<manga>_<chapter>.html` are passed through unchanged, including in the backup-shaped fixture. The primary origin is `www.311s.com`; no mirror failover or account flows. Only its ordinary public HTML and verified HTTPS image hosts are used; blocked responses or unexpected reader layouts are not retried. No art or credentials are bundled. See the repository license for adapter code only; it does not grant rights to site media.
-
-The primary listing, one title HTML and one chapter HTML were independently spot-checked without cookies or login. Offline test pages are fictional and no images have been requested or included.
