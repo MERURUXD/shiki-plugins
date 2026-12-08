@@ -3,7 +3,6 @@
 # Build outputs and local workspaces.
 /build/
 /dist/
-/.release-baseline/
 *.pluginctl-lock/
 .pluginctl-stage-*/
 /go.work

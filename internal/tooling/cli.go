@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"strings"
 )
 
 const usage = `Usage: pluginctl COMMAND [flags] [plugin ...]
@@ -20,8 +19,7 @@ const usage = `Usage: pluginctl COMMAND [flags] [plugin ...]
   build      Export verified WASM reactors to a new directory
   docs       Refresh both README plugin tables from the runtime Manifests
   icons      Check the generated artwork (--write to regenerate)
-  prepare    Export a verified candidate for a separate signing step
-  package    Sign release-eligible plugins against a trusted release baseline
+  package    Build and sign release-eligible plugins for local distribution
   verify     Verify a signed repository's index, modules, and icons
 
 Use pluginctl COMMAND -h for command flags. Flags precede plugin IDs.
@@ -37,16 +35,16 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return nil
-	case "list", "check", "build", "docs", "icons", "prepare", "package", "verify":
+	case "list", "check", "build", "docs", "icons", "package", "verify":
 	default:
 		return fmt.Errorf("unknown command %q (see pluginctl -h)", command)
 	}
 
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	var repoPath, shiki, output, key, keyEnv, trustedKey, trustedKeyEnv, baseline, name, candidate, candidateKey string
+	var repoPath, shiki, output, key, trustedKey, baseline, name string
 	var jobs int
-	var write bool
+	var write, firstRelease bool
 	if command != "verify" {
 		flags.StringVar(&repoPath, "root", "", "plugin repository (default: discover from working directory)")
 	}
@@ -55,7 +53,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		flags.StringVar(&shiki, "shiki", "", "local Shiki checkout instead of the pinned SDK and runtime")
 	}
 	switch command {
-	case "check", "build", "docs", "prepare", "package":
+	case "check", "build", "docs", "package":
 		flags.IntVar(&jobs, "jobs", min(runtime.GOMAXPROCS(0), 4), "maximum parallel plugin builds")
 	}
 	switch command {
@@ -63,22 +61,17 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		flags.StringVar(&output, "out", "", "new WASM output directory (default: build/wasm in repository)")
 	case "icons":
 		flags.BoolVar(&write, "write", false, "regenerate the original artwork")
-	case "prepare":
-		flags.StringVar(&output, "out", "", "new directory for the verified candidate (required)")
 	case "package":
 		flags.StringVar(&output, "out", "", "new release output directory (default: dist in repository)")
 		flags.StringVar(&key, "key", "", "shiki-repo private key file")
-		flags.StringVar(&keyEnv, "key-env", "", "read the private key from this environment variable")
-		flags.StringVar(&baseline, "baseline", "", "complete, trusted directory of prior signed releases (required)")
+		flags.StringVar(&baseline, "baseline", "", "distribution directory containing the complete release history")
+		flags.BoolVar(&firstRelease, "first-release", false, "initialize a repository with no previously distributed versions")
 		flags.StringVar(&name, "name", "Shiki 中文源", "repository name")
-		flags.StringVar(&candidate, "candidate", "", "trusted output from pluginctl prepare")
-		flags.StringVar(&candidateKey, "candidate-key", "", "trusted verification key from that prepare run")
 	case "verify":
 		flags.StringVar(&output, "dir", "dist", "signed repository directory")
 	}
 	if command == "package" || command == "verify" {
 		flags.StringVar(&trustedKey, "public-key", "", "trusted repository public key file")
-		flags.StringVar(&trustedKeyEnv, "public-key-env", "", "read the trusted public key from this environment variable")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
@@ -87,10 +80,25 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("%s does not accept positional arguments", command)
 	}
 
+	if command == "package" {
+		if firstRelease == (baseline != "") {
+			return errors.New("provide exactly one of --baseline DIR or --first-release")
+		}
+		if key == "" {
+			return errors.New("--key is required")
+		}
+		info, err := os.Stat(key)
+		if err != nil {
+			return fmt.Errorf("signing key: %w", err)
+		}
+		if !info.Mode().IsRegular() {
+			return errors.New("signing key must be a regular file")
+		}
+	}
 	var publicKey string
 	if command == "verify" || command == "package" {
 		var err error
-		publicKey, err = readPublicKey(trustedKey, trustedKeyEnv)
+		publicKey, err = readPublicKey(trustedKey)
 		if err != nil {
 			return err
 		}
@@ -136,31 +144,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if jobs < 1 {
 		return errors.New("--jobs must be positive")
 	}
-	if command == "prepare" && output == "" {
-		return errors.New("prepare requires --out")
-	}
-	if (candidate == "") != (candidateKey == "") {
-		return errors.New("--candidate and --candidate-key must be used together")
-	}
-	if keyEnv != "" && candidate == "" {
-		return errors.New("--key-env requires a prepared candidate")
-	}
-	var releaseKey []byte
-	if command == "package" {
-		if baseline == "" {
-			return errors.New("--baseline is required")
-		}
-		if _, err := VerifyRepository(baseline, publicKey); err != nil {
-			return fmt.Errorf("verify release baseline: %w", err)
-		}
-		releaseKey, err = privateKey(key, keyEnv)
-		if err != nil {
-			return err
-		}
-		defer clear(releaseKey)
-		if output == "" {
-			output = filepath.Join(root, "dist")
-		}
+	if command == "package" && output == "" {
+		output = filepath.Join(root, "dist")
 	}
 	if command == "build" && output == "" {
 		output = filepath.Join(root, "build", "wasm")
@@ -181,10 +166,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	wasmDir := filepath.Join(work, "wasm")
 	if command == "build" {
 		wasmDir = stage.dir
-	} else if candidate == "" {
-		if err := os.Mkdir(wasmDir, 0o755); err != nil {
-			return err
-		}
+	} else if err := os.Mkdir(wasmDir, 0o755); err != nil {
+		return err
 	}
 
 	env, err := NewEnvironment(ctx, root, shiki)
@@ -193,25 +176,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	defer env.Close()
 
-	archive := ""
-	if command == "prepare" || command == "package" {
-		archive = "repository"
-	}
-	signed := filepath.Join(work, "temporary-index")
-	if command == "prepare" {
-		signed = filepath.Join(stage.dir, archive)
-	}
-	var checked checkedArtifacts
-	var modules []string
-	if candidate == "" {
-		checked, err = checkArtifacts(ctx, root, env, work, wasmDir, signed, selected, jobs, command != "docs", stdout)
-		modules = modulePaths(wasmDir, selected)
-	} else {
-		checked.index, modules, err = preparedModules(root, candidate, candidateKey, plugins, selected)
-		if err == nil {
-			checked.binary, err = env.BuildRepo(ctx, work)
-		}
-	}
+	checked, err := checkArtifacts(ctx, root, env, work, wasmDir, selected, jobs, command != "docs", stdout)
 	if err != nil {
 		return err
 	}
@@ -221,16 +186,11 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if command == "check" && len(selected) == len(plugins) {
 		return updateReadmes(root, plugins, checked.index, false)
 	}
-	if command == "prepare" {
-		if err := updateReadmes(root, plugins, checked.index, false); err != nil {
-			return err
-		}
-		if err := os.WriteFile(filepath.Join(signed, "verification.pub"), []byte(checked.publicKey), 0o644); err != nil {
-			return err
-		}
-	}
+	archive := ""
 	if command == "package" {
-		if err := finishPackage(ctx, work, checked.binary, name, baseline, publicKey, releaseKey, filepath.Join(stage.dir, archive), modules, checked.index); err != nil {
+		archive = "repository"
+		out := filepath.Join(stage.dir, archive)
+		if err := finishPackage(ctx, checked, key, name, baseline, publicKey, out); err != nil {
 			return err
 		}
 	}
@@ -246,99 +206,34 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
-func readPublicKey(path, env string) (string, error) {
-	switch {
-	case path != "" && env == "":
-		data, err := os.ReadFile(path)
-		return string(data), err
-	case path == "" && env != "":
-		value := os.Getenv(env)
-		if strings.TrimSpace(value) == "" {
-			return "", fmt.Errorf("trusted public key environment variable %s is empty", env)
-		}
-		return value, nil
-	default:
-		return "", errors.New("provide exactly one of --public-key or --public-key-env")
+func readPublicKey(path string) (string, error) {
+	if path == "" {
+		return "", errors.New("--public-key is required")
 	}
+	data, err := os.ReadFile(path)
+	return string(data), err
 }
 
-func privateKey(path, env string) ([]byte, error) {
-	switch {
-	case path != "" && env == "":
-		return os.ReadFile(path)
-	case path == "" && env != "":
-		value, exists := os.LookupEnv(env)
-		if !exists || strings.TrimSpace(value) == "" {
-			return nil, fmt.Errorf("private key environment variable %s is empty", env)
-		}
-		// Keep the private key out of the environment of every subprocess.
-		if err := os.Unsetenv(env); err != nil {
-			return nil, err
-		}
-		return []byte(value), nil
-	default:
-		return nil, errors.New("provide exactly one of --key or --key-env")
-	}
-}
-
-func preparedModules(root, dir, keyFile string, plugins, selected []plugin) (Index, []string, error) {
-	dir, err := filepath.Abs(dir)
-	if err != nil {
-		return Index{}, nil, err
-	}
-	key, err := readPublicKey(keyFile, "")
-	if err != nil {
-		return Index{}, nil, err
-	}
-	index, err := VerifyRepository(dir, key)
-	if err != nil {
-		return Index{}, nil, fmt.Errorf("verify prepared candidate: %w", err)
-	}
-	if len(index.Plugins) != len(plugins) {
-		return Index{}, nil, errors.New("prepared candidate does not cover the full catalog")
-	}
-	byID := make(map[string]IndexPlugin, len(plugins))
-	for _, entry := range index.Plugins {
-		byID[entry.ID] = entry
-	}
-	for _, p := range plugins {
-		if _, ok := byID[p.ID]; !ok {
-			return Index{}, nil, fmt.Errorf("prepared candidate is missing %s", p.ID)
+func finishPackage(ctx context.Context, checked checkedArtifacts, key, name, baseline, publicKey, out string) error {
+	if baseline != "" {
+		if err := CheckHistory(baseline, checked.index, publicKey); err != nil {
+			return err
 		}
 	}
-	release := Index{Format: index.Format}
-	var modules []string
-	for _, p := range selected {
-		entry := byID[p.ID]
-		if err := validateIcon(root, entry); err != nil {
-			return Index{}, nil, fmt.Errorf("%s: %w", p.ID, err)
-		}
-		release.Plugins = append(release.Plugins, entry)
-		modules = append(modules, filepath.Join(dir, entry.URL))
-	}
-	return release, modules, nil
-}
-
-func finishPackage(ctx context.Context, work, bin, name, baseline, publicKey string, private []byte, signed string, modules []string, candidate Index) error {
-	if err := CheckHistory(baseline, candidate, publicKey); err != nil {
+	if err := signRepository(ctx, checked.binary, key, name, out, checked.modules); err != nil {
 		return err
 	}
-	key := filepath.Join(work, "release.key")
-	if err := os.WriteFile(key, private, 0o600); err != nil {
-		return err
-	}
-	defer os.Remove(key)
-	if err := signRepository(ctx, bin, key, name, signed, modules); err != nil {
-		return err
-	}
-	index, err := VerifyRepository(signed, publicKey)
+	index, err := VerifyRepository(out, publicKey)
 	if err != nil {
 		return err
 	}
-	if !reflect.DeepEqual(index.Plugins, candidate.Plugins) {
-		return errors.New("release assets differ from the verified candidate")
+	if !reflect.DeepEqual(index.Plugins, checked.index.Plugins) {
+		return errors.New("release assets differ from the verified build")
 	}
-	return CarryHistory(baseline, signed)
+	if baseline != "" {
+		return CarryHistory(baseline, out)
+	}
+	return nil
 }
 
 // A sibling staging directory lets publication use one rename on each OS.

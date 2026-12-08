@@ -41,8 +41,29 @@ The local override uses the SDK and Runtime from the selected checkout, includin
 - Add a case to [tests/fixtures/smoke.json](../tests/fixtures/smoke.json) for each source in the Manifest. Reuse the plugin's routes and test data where practical. Assert the guest's results through the host SDK boundary.
 - Use original artwork for a plugin icon. The existing embedded icons are original geometric designs. Reuse `assets/default-icon.png` when a source needs generic artwork. `go run ./cmd/pluginctl icons` checks the generated images. Use `go run ./cmd/pluginctl icons --write` to regenerate them after editing the designs. Preserve the bytes of versioned icons already distributed.
 
+## Package and distribute
+
+Work from the approved plugin checkout. `package` checks the release-eligible plugins and uses Shiki's `shiki-repo` to sign a repository in a new directory. The default output is `dist`. Keep the private key on the maintainer's machine. Save the corresponding `ed25519:` public key in `repo.pub` and share it with users through a trusted channel.
+
+For a repository that has never distributed versioned plugin artifacts, use `shiki-repo keygen` from a Shiki checkout and save the printed public key. Then package the first release.
+
+```text
+go -C "/path/to/shiki" run ./cmd/shiki-repo keygen "/path/to/repo.key"
+go run ./cmd/pluginctl package --key "/path/to/repo.key" --public-key "/path/to/repo.pub" --first-release
+go run ./cmd/pluginctl verify --dir dist --public-key "/path/to/repo.pub"
+```
+
+For updates, reuse your existing key and pass the complete current distribution directory as the baseline. Keep its signed index, signature, and every previously distributed WASM and icon. Take any older files absent from the index from a trusted archive. Choose a fresh output directory.
+
+```text
+go run ./cmd/pluginctl package --key "/path/to/repo.key" --public-key "/path/to/repo.pub" --baseline dist --out build/release
+go run ./cmd/pluginctl verify --dir build/release --public-key "/path/to/repo.pub"
+```
+
+The packager preserves historical files and rejects different bytes for an already published version. If you encounter a conflict, bump that plugin's version, regenerate the README tables with `pluginctl docs`, and rerun the checks. Once verified, publish the output at your existing HTTPS distribution location and retain it as the next baseline. Check for any intervening publication before distributing an update. [Install and update](../README.md#install-and-update)
+
 ## Configure CI
 
-Set the repository Actions secret `SHIKI_READ_TOKEN` to a read-only credential with Contents access to the private Shiki repository. The Linux, macOS, and Windows jobs use temporary signing keys. Fork pull requests require a trusted same-repository branch to complete the private dependency checks.
+Set the repository Actions secret `SHIKI_READ_TOKEN` to a read-only Contents credential scoped to the private Shiki repository. Linux, macOS, and Windows jobs use temporary signing keys. A trusted same-repository branch is required to complete private dependency checks for a fork pull request.
 
 OpenCodeReview uses the `OCR_LLM_URL` and `OCR_LLM_AUTH_TOKEN` secrets and the `OCR_LLM_MODEL` variable. Set `OCR_LLM_USE_ANTHROPIC` or `OCR_LLM_EXTRA_BODY` when the model provider requires them. Ready pull requests from the same repository trigger automated review. Authorized collaborators can request another review with `/open-code-review`.

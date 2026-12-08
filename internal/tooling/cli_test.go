@@ -165,31 +165,22 @@ func TestPassedFixtureTest(t *testing.T) {
 	}
 }
 
-func TestPreparedModulesVerifyBeforeSigning(t *testing.T) {
+func TestPackageRequiresExplicitHistory(t *testing.T) {
 	t.Parallel()
-	root := fixtureCatalog(t, `{"example":"release"}`, "example")
-	plugins, err := loadCatalog(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, index := repositoryFixture(t, "1.0.0", "verified reactor")
-	key, private := repositoryTestKey(t)
-	keyFile := filepath.Join(t.TempDir(), "trusted.pub")
-	writeTestFile(t, keyFile, key)
-	writeTestFile(t, filepath.Join(root, "plugins", "example", "icon.png"), "fixture icon")
-	signRepositoryFixture(t, dir, index, private)
-
-	release, modules, err := preparedModules(root, dir, keyFile, plugins, plugins)
-	want := filepath.Join(dir, "example-1.0.0.wasm")
-	if err != nil || !reflect.DeepEqual(release.Plugins, index.Plugins) || !reflect.DeepEqual(modules, []string{want}) {
-		t.Fatalf("preparedModules = %+v, %v, %v", release, modules, err)
-	}
-	missing := append(plugins, plugin{ID: "unverified", Status: "experimental"})
-	if _, _, err := preparedModules(root, dir, keyFile, missing, plugins); err == nil {
-		t.Fatal("candidate without full catalog coverage accepted")
-	}
-	writeTestFile(t, want, "modified reactor")
-	if _, _, err := preparedModules(root, dir, keyFile, plugins, plugins); err == nil {
-		t.Fatal("tampered candidate accepted")
+	for _, test := range []struct {
+		name, want string
+		args       []string
+	}{
+		{"missing history choice", "provide exactly one of --baseline DIR or --first-release", nil},
+		{"both history choices", "provide exactly one of --baseline DIR or --first-release", []string{"--baseline", "dist", "--first-release"}},
+		{"first release needs key", "--key is required", []string{"--first-release"}},
+		{"update needs key", "--key is required", []string{"--baseline", "dist"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := Run(context.Background(), append([]string{"package"}, test.args...), &bytes.Buffer{}, &bytes.Buffer{})
+			if err == nil || err.Error() != test.want {
+				t.Fatalf("package returned %v, want %q", err, test.want)
+			}
+		})
 	}
 }
