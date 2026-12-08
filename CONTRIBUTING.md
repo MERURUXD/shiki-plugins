@@ -6,10 +6,9 @@ Use the Go version in [go.mod](go.mod). The commands are the same on Windows, ma
 
 ```text
 go mod download
-go run ./cmd/pluginctl check
 ```
 
-For private dependencies, shared CI needs read access to the Shiki repository as well as the plugin repository. [Development and verification](docs/development.md)
+See the development guide for the verification commands, fixtures, and CI setup. [Development and verification](docs/development.md)
 
 ## Change a plugin
 
@@ -29,6 +28,6 @@ Describe the affected plugin IDs, scope, compatibility implications, and verific
 
 ## Version and release
 
-Change a previously distributed plugin's version whenever its WASM or icon bytes would change. This includes dependency, toolchain, and path changes. Preserve the artifacts of every distributed version. Promotion to release eligible requires explicit maintainer approval and recorded provenance, compatibility, and fixture evidence. [Release preparation](docs/releasing.md)
+Change a previously distributed plugin's version whenever its WASM or icon bytes would change. This includes dependency, toolchain, and path changes. Preserve the artifacts of every distributed version. Promotion to release eligible requires explicit maintainer approval and recorded provenance, compatibility, and fixture evidence. [Local release guide](docs/development.md#package-and-distribute)
 
 For upstream ports and backup compatibility changes, follow the [source migration skill](skills/shiki-source-migration/SKILL.md).

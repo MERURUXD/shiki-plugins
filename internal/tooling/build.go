@@ -181,11 +181,12 @@ func validateIcon(root string, manifest IndexPlugin) error {
 }
 
 type checkedArtifacts struct {
-	binary, publicKey string
-	index             Index
+	binary  string
+	modules []string
+	index   Index
 }
 
-func checkArtifacts(ctx context.Context, root string, env *Environment, work, wasm, signed string, plugins []plugin, jobs int, runFixtures bool, stdout io.Writer) (checkedArtifacts, error) {
+func checkArtifacts(ctx context.Context, root string, env *Environment, work, wasm string, plugins []plugin, jobs int, runFixtures bool, stdout io.Writer) (checkedArtifacts, error) {
 	if err := buildPlugins(ctx, root, env, wasm, plugins, jobs, runFixtures, stdout); err != nil {
 		return checkedArtifacts{}, err
 	}
@@ -199,7 +200,9 @@ func checkArtifacts(ctx context.Context, root string, env *Environment, work, wa
 		return checkedArtifacts{}, err
 	}
 	defer os.Remove(key)
-	if err := signRepository(ctx, bin, key, "Local acceptance only", signed, modulePaths(wasm, plugins)); err != nil {
+	signed := filepath.Join(work, "temporary-index")
+	modules := modulePaths(wasm, plugins)
+	if err := signRepository(ctx, bin, key, "Local acceptance only", signed, modules); err != nil {
 		return checkedArtifacts{}, err
 	}
 	index, err := VerifyRepository(signed, string(pub))
@@ -220,5 +223,5 @@ func checkArtifacts(ctx context.Context, root string, env *Environment, work, wa
 		}
 		fmt.Fprintf(stdout, "WASM runtime fixture smoke tests passed for %d plugin(s)\n", len(plugins))
 	}
-	return checkedArtifacts{binary: bin, publicKey: string(pub), index: index}, nil
+	return checkedArtifacts{binary: bin, modules: modules, index: index}, nil
 }
