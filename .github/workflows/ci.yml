@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check plugins (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      GOPRIVATE: github.com/MERURUXD/shiki
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+    steps:
+      - name: Require trusted access to the private SDK
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        # actions/github-script v9.0.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: core.setFailed('Fork pull requests cannot fetch private Shiki dependencies. A maintainer can validate reviewed changes from a branch in this repository.');
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Resolve pinned private dependencies
+        uses: ./.github/actions/fetch-shiki
+        with:
+          token: ${{ secrets.SHIKI_READ_TOKEN }}
+      - name: Test plugin tooling
+        run: go test -count=1 ./cmd/pluginctl ./internal/tooling
+      - name: Check generated icons
+        run: go run ./cmd/pluginctl icons
+      - name: Validate every plugin
+        run: go run ./cmd/pluginctl check

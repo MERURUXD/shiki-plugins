@@ -1,0 +1,7 @@
+{
+  "code": 200,
+  "results": {
+    "comic": {"path_word": "xugou", "name": "虚构之书", "author": [{"name": "虚构作者"}]},
+    "groups": {"default": {"path_word": "default", "name": "默認"}}
+  }
+}

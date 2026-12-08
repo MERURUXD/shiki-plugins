@@ -1,0 +1,46 @@
+name: Fetch pinned Shiki dependencies
+description: Download the SDK and Runtime with a read-only credential scoped to Shiki.
+inputs:
+  token:
+    description: A GitHub token with read-only Contents access to MERURUXD/shiki.
+    required: true
+runs:
+  using: composite
+  steps:
+    # actions/github-script v9.0.0
+    - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+      env:
+        SHIKI_READ_TOKEN: ${{ inputs.token }}
+      with:
+        script: |
+          const { execFileSync } = require('node:child_process');
+          const fs = require('node:fs');
+          const os = require('node:os');
+          const path = require('node:path');
+          const token = process.env.SHIKI_READ_TOKEN;
+          if (!token) throw new Error('Configure the SHIKI_READ_TOKEN Actions secret.');
+          const modulePath = 'github.com/MERURUXD/shiki';
+          const lock = JSON.parse(fs.readFileSync('shiki.lock.json', 'utf8'));
+          if (lock.module !== modulePath || typeof lock.version !== 'string' || !lock.version) {
+            throw new Error('The Shiki lock must pin a Runtime version.');
+          }
+          const credential = Buffer.from(`x-access-token:${token}`).toString('base64');
+          core.setSecret(credential);
+          const env = {
+            ...process.env,
+            GIT_TERMINAL_PROMPT: '0',
+            GIT_CONFIG_COUNT: '2',
+            GIT_CONFIG_KEY_0: `http.https://${modulePath}.extraheader`,
+            GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${credential}`,
+            GIT_CONFIG_KEY_1: `http.https://${modulePath}.git.extraheader`,
+            GIT_CONFIG_VALUE_1: `AUTHORIZATION: basic ${credential}`,
+          };
+          delete env.SHIKI_READ_TOKEN;
+          const args = ['mod', 'download'];
+          execFileSync('go', [...args, `${modulePath}/sdk`], { env, stdio: 'inherit' });
+          const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'shiki-download-'));
+          try {
+            execFileSync('go', [...args, `${modulePath}@${lock.version}`], { cwd: scratch, env, stdio: 'inherit' });
+          } finally {
+            fs.rmSync(scratch, { recursive: true, force: true });
+          }

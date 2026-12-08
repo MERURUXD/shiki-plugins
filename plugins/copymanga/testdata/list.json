@@ -1,0 +1,7 @@
+{
+  "code": 200,
+  "results": {
+    "total": 1, "limit": 21, "offset": 0,
+    "list": [{"path_word": "xugou", "name": "虚构之书", "author": [{"name": "虚构作者"}]}]
+  }
+}

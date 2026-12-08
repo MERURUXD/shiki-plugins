@@ -1,0 +1,46 @@
+# Shiki 插件
+
+[English](README.md)
+
+本仓库为漫画书库服务端 [Shiki](https://github.com/MERURUXD/shiki) 提供来源插件。插件通过 Shiki Go SDK 接入上游目录和阅读功能，由 Shiki 以 WASI 模块运行。
+
+## 安装与更新
+
+1. 从插件仓库运营方取得已签名的 `index.json` 的 HTTPS 地址和对应的 Ed25519 公钥，并通过可信渠道核对公钥。
+2. 使用 Shiki 管理员账户，以该地址和公钥添加插件仓库，再从索引中选择并安装插件。
+3. 更新时刷新同一仓库，为已安装的插件应用可用更新。
+
+GitHub 仓库保存插件源代码。请向运营方获取安装地址。管理员也可通过 API 添加和刷新仓库，并安装和更新插件，对应 `POST /api/v1/repos`、`POST /api/v1/repos/{id}/refresh`、`POST /api/v1/plugins` 和 `POST /api/v1/plugins/{id}/update`。[Shiki API 类型](https://github.com/MERURUXD/shiki/blob/main/api/api.go)
+
+## 插件列表
+
+版本和语言取自当前检出代码的 Manifest。**可正式打包**的插件进入正式签名构建。**实验性**插件用于开发和 fixture 验证。**暂停维护**和**已弃用**的条目保留在目录中供参考。可安装的版本以运营方的签名索引为准。
+
+<!-- pluginctl:catalog:start -->
+
+| 来源 | Source Key | 版本 | 语言 | 状态 |
+| --- | --- | --- | --- | --- |
+| [《崩坏3》IP站](plugins/bh3/) | `bh3` | 1.0.0 | `zh` | 实验性 |
+| [拷贝漫画](plugins/copymanga/) | `copymanga` | 1.3.0 | `zh` | 可正式打包 |
+| [Digimon Web](plugins/digimonweb/) | `digimonweb-zh` | 1.0.0 | `zh` | 实验性 |
+| [咚漫](plugins/dongmanmanhua/) | `dongmanmanhua` | 1.0.0 | `zh` | 实验性 |
+| [漫画社](plugins/manhuashe/) | `manhuashe` | 1.0.0 | `zh` | 实验性 |
+| [泰拉记事社](plugins/terrahistoricus/) | `terrahistoricus` | 1.0.0 | `zh` | 实验性 |
+| [我爱漫画](plugins/woaimanhua/) | `woaimanhua` | 1.0.0 | `zh` | 实验性 |
+| [xkcd 中文翻譯](plugins/xkcdtw/) | `xkcdtw` | 1.0.0 | `zh-Hant` | 实验性 |
+| [再漫画](plugins/zaimanhua/) | `zaimanhua` | 1.3.0 | `zh` | 可正式打包 |
+| [杂志迷](plugins/zazhimi/) | `zazhimi` | 1.0.0 | `zh` | 实验性 |
+
+<!-- pluginctl:catalog:end -->
+
+## 兼容性
+
+使用支持插件所需 ABI 和 Manifest 特性的 Shiki 服务端。构建流程按照固定的 Shiki Runtime revision 验证当前检出版本。各插件的 README 说明备份身份、设置和上游访问限制。实际浏览和阅读取决于上游服务。
+
+## 开发与贡献
+
+运行 `go run ./cmd/pluginctl check` 验证整个仓库。参阅[贡献指南](CONTRIBUTING.md)了解私有依赖访问、Shiki 本地联调、fixture 和发布流程。有仓库权限时，可通过 [GitHub Issues](https://github.com/MERURUXD/shiki-plugins/issues) 报告问题。请提供插件 ID、版本和已移除凭据的复现步骤。
+
+## 许可证
+
+插件代码采用 [Apache License 2.0](LICENSE)。上游归属和来源内容的独立条款见 [NOTICE](NOTICE) 及各插件的 README。
