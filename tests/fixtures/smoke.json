@@ -2,6 +2,7 @@
   {
     "id": "bh3",
     "source": "bh3",
+    "contentRating": "safe",
     "query": "虚构",
     "mangaURL": "/book/1234",
     "chapterURL": "/book/1234/2",
@@ -20,6 +21,7 @@
   {
     "id": "copymanga",
     "source": "copymanga",
+    "contentRating": "mixed",
     "query": "虚构",
     "mangaURL": "/comic/xugou",
     "chapterURL": "xugou/chapter/u1",
@@ -41,6 +43,7 @@
   {
     "id": "digimonweb",
     "source": "digimonweb-zh",
+    "contentRating": "safe",
     "query": "冒險",
     "mangaURL": "/digimondreamers/cn/",
     "chapterURL": "/digimondreamers/cn/ep_006/",
@@ -59,6 +62,7 @@
   {
     "id": "dongmanmanhua",
     "source": "dongmanmanhua",
+    "contentRating": "safe",
     "query": "画册",
     "mangaURL": "/FANTASY/fictional/list?title_no=17",
     "chapterURL": "/FANTASY/fictional/episode-1/viewer?title_no=17&episode_no=9",
@@ -77,6 +81,7 @@
   {
     "id": "manhuashe",
     "source": "manhuashe",
+    "contentRating": "mixed",
     "query": "虚构",
     "mangaURL": "/comic_100.html",
     "chapterURL": "/chapter_100_501.html",
@@ -97,6 +102,7 @@
   {
     "id": "terrahistoricus",
     "source": "terrahistoricus",
+    "contentRating": "safe",
     "query": "泰拉",
     "mangaURL": "/api/comic/fictional-1",
     "chapterURL": "/api/comic/fictional-1/episode/new",
@@ -116,6 +122,7 @@
   {
     "id": "woaimanhua",
     "source": "woaimanhua",
+    "contentRating": "safe",
     "query": "画册 + 日常",
     "mangaURL": "/book/mh10",
     "chapterURL": "/chapter/10-33",
@@ -134,6 +141,7 @@
   {
     "id": "xkcdtw",
     "source": "xkcdtw",
+    "contentRating": "safe",
     "query": "XKCD",
     "mangaURL": "SINGLE",
     "chapterURL": "/107",
@@ -149,6 +157,7 @@
   {
     "id": "zaimanhua",
     "source": "zaimanhua",
+    "contentRating": "safe",
     "query": "虚构",
     "mangaURL": "101",
     "chapterURL": "101/3",
@@ -166,6 +175,7 @@
   {
     "id": "zazhimi",
     "source": "zazhimi",
+    "contentRating": "safe",
     "query": "虚构",
     "mangaURL": "/show.php?a=100",
     "chapterURL": "/show.php?a=100",

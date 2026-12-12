@@ -31,12 +31,12 @@ var artworkName = regexp.MustCompile(`^[A-Za-z0-9._-]+\.(?:png|jpg|jpeg|gif|webp
 type source struct{}
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "xkcdtw", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "xkcdtw", Version: "1.0.1", Sources: []sdk.Source{source{}}})
 }
 func main() {}
 
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: "xkcdtw", Name: "xkcd 中文翻譯", Lang: "zh-Hant", Hosts: []string{"xkcd.tw"}, RateLimit: 1}
+	return sdk.SourceInfo{Key: "xkcdtw", Name: "xkcd 中文翻譯", Lang: "zh-Hant", ContentRating: sdk.RatingSafe, Hosts: []string{"xkcd.tw"}, RateLimit: 1}
 }
 func (source) Popular(_ *sdk.Env, page int) (sdk.MangaPage, error) {
 	if page != 1 {

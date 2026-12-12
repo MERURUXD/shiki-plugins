@@ -333,3 +333,10 @@ func TestCommentDisplayPreferences(t *testing.T) {
 		})
 	}
 }
+
+func TestMixedRating(t *testing.T) {
+	info := (source{}).Info()
+	if info.ContentRating != sdk.RatingMixed || !info.NSFW {
+		t.Fatalf("rating = %q, NSFW = %t", info.ContentRating, info.NSFW)
+	}
+}

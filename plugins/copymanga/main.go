@@ -44,7 +44,7 @@ const (
 var icon []byte
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.3.0", Sources: []sdk.Source{source{}}, Icon: icon})
+	sdk.Register(sdk.Plugin{ID: "copymanga", Version: "1.3.1", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
@@ -68,7 +68,7 @@ func (source) Info() sdk.SourceInfo {
 		hosts = append(hosts, apiHost(m.Value))
 	}
 	return sdk.SourceInfo{
-		Key: "copymanga", Name: "拷贝漫画", Lang: "zh", NSFW: true,
+		Key: "copymanga", Name: "拷贝漫画", Lang: "zh", ContentRating: sdk.RatingMixed, NSFW: true,
 		// Export to Copy3000. A host that understands this separate alias
 		// can also adopt old Copy20 rows and normalize their UUID paths.
 		MihonIDs: []int64{7238667504044899585},

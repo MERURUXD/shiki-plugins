@@ -28,12 +28,12 @@ var (
 type source struct{}
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "woaimanhua", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "woaimanhua", Version: "1.0.1", Sources: []sdk.Source{source{}}})
 }
 func main() {}
 
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: "woaimanhua", Name: "我爱漫画", Lang: "zh", Hosts: []string{"www.woimh.com", "woimh.com", "tu.petatt.cn"}, RateLimit: 1, HasLatest: true}
+	return sdk.SourceInfo{Key: "woaimanhua", Name: "我爱漫画", Lang: "zh", ContentRating: sdk.RatingSafe, Hosts: []string{"www.woimh.com", "woimh.com", "tu.petatt.cn"}, RateLimit: 1, HasLatest: true}
 }
 
 func attr(n *html.Node, key string) string {

@@ -96,3 +96,10 @@ func TestRefusalOrBrokenMarkupDoesNotLookLikeSuccess(t *testing.T) {
 		t.Fatalf("unexpected host caused partial success %v %v", p, e)
 	}
 }
+
+func TestMixedRating(t *testing.T) {
+	info := (source{}).Info()
+	if info.ContentRating != sdk.RatingMixed || !info.NSFW {
+		t.Fatalf("rating = %q, NSFW = %t", info.ContentRating, info.NSFW)
+	}
+}

@@ -20,16 +20,16 @@ Versions and languages come from the manifests in this checkout. **Release eligi
 
 | Source | Source key | Version | Language | Status |
 | --- | --- | --- | --- | --- |
-| [《崩坏3》IP站](plugins/bh3/) | `bh3` | 1.0.0 | `zh` | Experimental |
-| [拷贝漫画](plugins/copymanga/) | `copymanga` | 1.3.0 | `zh` | Release eligible |
-| [Digimon Web](plugins/digimonweb/) | `digimonweb-zh` | 1.0.0 | `zh` | Experimental |
-| [咚漫](plugins/dongmanmanhua/) | `dongmanmanhua` | 1.0.0 | `zh` | Experimental |
-| [漫画社](plugins/manhuashe/) | `manhuashe` | 1.0.0 | `zh` | Experimental |
-| [泰拉记事社](plugins/terrahistoricus/) | `terrahistoricus` | 1.0.0 | `zh` | Experimental |
-| [我爱漫画](plugins/woaimanhua/) | `woaimanhua` | 1.0.0 | `zh` | Experimental |
-| [xkcd 中文翻譯](plugins/xkcdtw/) | `xkcdtw` | 1.0.0 | `zh-Hant` | Experimental |
-| [再漫画](plugins/zaimanhua/) | `zaimanhua` | 1.3.0 | `zh` | Release eligible |
-| [杂志迷](plugins/zazhimi/) | `zazhimi` | 1.0.0 | `zh` | Experimental |
+| [《崩坏3》IP站](plugins/bh3/) | `bh3` | 1.0.1 | `zh` | Experimental |
+| [拷贝漫画](plugins/copymanga/) | `copymanga` | 1.3.1 | `zh` | Release eligible |
+| [Digimon Web](plugins/digimonweb/) | `digimonweb-zh` | 1.0.1 | `zh` | Experimental |
+| [咚漫](plugins/dongmanmanhua/) | `dongmanmanhua` | 1.0.1 | `zh` | Experimental |
+| [漫画社](plugins/manhuashe/) | `manhuashe` | 1.0.1 | `zh` | Experimental |
+| [泰拉记事社](plugins/terrahistoricus/) | `terrahistoricus` | 1.0.1 | `zh` | Experimental |
+| [我爱漫画](plugins/woaimanhua/) | `woaimanhua` | 1.0.1 | `zh` | Experimental |
+| [xkcd 中文翻譯](plugins/xkcdtw/) | `xkcdtw` | 1.0.1 | `zh-Hant` | Experimental |
+| [再漫画](plugins/zaimanhua/) | `zaimanhua` | 1.3.1 | `zh` | Release eligible |
+| [杂志迷](plugins/zazhimi/) | `zazhimi` | 1.0.1 | `zh` | Experimental |
 
 <!-- pluginctl:catalog:end -->
 
