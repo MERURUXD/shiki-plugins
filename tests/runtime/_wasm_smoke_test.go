@@ -15,10 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MERURUXD/shiki/internal/model"
 	"github.com/MERURUXD/shiki/internal/plugin"
 )
 
 type stageCase struct {
+	ContentRating                                         string
 	ID, Source, Query, MangaURL, ChapterURL, FirstPageURL string
 	Routes                                                map[string]string // [METHOD ]host/path[?query] -> fixture file
 	PopularPage, SearchPage                               int               // default 1
@@ -164,6 +166,11 @@ func TestStagedPluginFixture(t *testing.T) {
 			sourceIndex := slices.IndexFunc(manifest.Sources, func(s plugin.SourceInfo) bool { return s.Key == c.Source })
 			if sourceIndex < 0 {
 				t.Fatalf("source %q not registered", c.Source)
+			}
+			src := manifest.Sources[sourceIndex]
+			rating := model.NormalizeRating(src.ContentRating, src.NSFW)
+			if rating != c.ContentRating || src.ContentRating != rating || src.NSFW != (rating != model.RatingSafe) {
+				t.Fatalf("rating = %q, NSFW = %t, want %q with matching legacy flag", src.ContentRating, src.NSFW, c.ContentRating)
 			}
 			if c.MihonIDs != nil {
 				got, want := slices.Clone(manifest.Sources[sourceIndex].MihonIDs), slices.Clone(*c.MihonIDs)

@@ -26,7 +26,7 @@ const (
 )
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "digimonweb", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "digimonweb", Version: "1.0.1", Sources: []sdk.Source{source{}}})
 }
 
 func main() {}
@@ -34,7 +34,7 @@ func main() {}
 type source struct{}
 
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: key, Lang: "zh", Name: "Digimon Web",
+	return sdk.SourceInfo{Key: key, Lang: "zh", ContentRating: sdk.RatingSafe, Name: "Digimon Web",
 		MihonIDs: []int64{mihonID}, Hosts: []string{"digimon.net", "www.digimon.net"},
 		RateLimit: 1}
 }

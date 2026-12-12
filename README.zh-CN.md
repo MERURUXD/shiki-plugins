@@ -20,16 +20,16 @@ GitHub 仓库保存插件源代码。请向运营方获取安装地址。管理�
 
 | 来源 | Source Key | 版本 | 语言 | 状态 |
 | --- | --- | --- | --- | --- |
-| [《崩坏3》IP站](plugins/bh3/) | `bh3` | 1.0.0 | `zh` | 实验性 |
-| [拷贝漫画](plugins/copymanga/) | `copymanga` | 1.3.0 | `zh` | 可正式打包 |
-| [Digimon Web](plugins/digimonweb/) | `digimonweb-zh` | 1.0.0 | `zh` | 实验性 |
-| [咚漫](plugins/dongmanmanhua/) | `dongmanmanhua` | 1.0.0 | `zh` | 实验性 |
-| [漫画社](plugins/manhuashe/) | `manhuashe` | 1.0.0 | `zh` | 实验性 |
-| [泰拉记事社](plugins/terrahistoricus/) | `terrahistoricus` | 1.0.0 | `zh` | 实验性 |
-| [我爱漫画](plugins/woaimanhua/) | `woaimanhua` | 1.0.0 | `zh` | 实验性 |
-| [xkcd 中文翻譯](plugins/xkcdtw/) | `xkcdtw` | 1.0.0 | `zh-Hant` | 实验性 |
-| [再漫画](plugins/zaimanhua/) | `zaimanhua` | 1.3.0 | `zh` | 可正式打包 |
-| [杂志迷](plugins/zazhimi/) | `zazhimi` | 1.0.0 | `zh` | 实验性 |
+| [《崩坏3》IP站](plugins/bh3/) | `bh3` | 1.0.1 | `zh` | 实验性 |
+| [拷贝漫画](plugins/copymanga/) | `copymanga` | 1.3.1 | `zh` | 可正式打包 |
+| [Digimon Web](plugins/digimonweb/) | `digimonweb-zh` | 1.0.1 | `zh` | 实验性 |
+| [咚漫](plugins/dongmanmanhua/) | `dongmanmanhua` | 1.0.1 | `zh` | 实验性 |
+| [漫画社](plugins/manhuashe/) | `manhuashe` | 1.0.1 | `zh` | 实验性 |
+| [泰拉记事社](plugins/terrahistoricus/) | `terrahistoricus` | 1.0.1 | `zh` | 实验性 |
+| [我爱漫画](plugins/woaimanhua/) | `woaimanhua` | 1.0.1 | `zh` | 实验性 |
+| [xkcd 中文翻譯](plugins/xkcdtw/) | `xkcdtw` | 1.0.1 | `zh-Hant` | 实验性 |
+| [再漫画](plugins/zaimanhua/) | `zaimanhua` | 1.3.1 | `zh` | 可正式打包 |
+| [杂志迷](plugins/zazhimi/) | `zazhimi` | 1.0.1 | `zh` | 实验性 |
 
 <!-- pluginctl:catalog:end -->
 

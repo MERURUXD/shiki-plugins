@@ -46,7 +46,7 @@ const (
 var icon []byte
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.3.0", Sources: []sdk.Source{source{}}, Icon: icon})
+	sdk.Register(sdk.Plugin{ID: "zaimanhua", Version: "1.3.1", Sources: []sdk.Source{source{}}, Icon: icon})
 }
 
 func main() {}
@@ -88,7 +88,7 @@ var filters = []sdk.Field{
 
 func (source) Info() sdk.SourceInfo {
 	return sdk.SourceInfo{
-		Key: "zaimanhua", Name: "再漫画", Lang: "zh",
+		Key: "zaimanhua", Name: "再漫画", Lang: "zh", ContentRating: sdk.RatingSafe,
 		MihonIDs:  []int64{524579092615598717},
 		Hosts:     []string{"v4api.zaimanhua.com", "manhua.zaimanhua.com", "account-api.zaimanhua.com"},
 		RateLimit: 5,

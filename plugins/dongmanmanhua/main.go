@@ -21,11 +21,11 @@ const origin = "https://" + host
 type source struct{}
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "dongmanmanhua", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "dongmanmanhua", Version: "1.0.1", Sources: []sdk.Source{source{}}})
 }
 func main() {}
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: "dongmanmanhua", Name: "咚漫", Lang: "zh", Hosts: []string{host}, RateLimit: 3}
+	return sdk.SourceInfo{Key: "dongmanmanhua", Name: "咚漫", Lang: "zh", ContentRating: sdk.RatingSafe, Hosts: []string{host}, RateLimit: 3}
 }
 func attr(n *html.Node, k string) string {
 	for _, a := range n.Attr {

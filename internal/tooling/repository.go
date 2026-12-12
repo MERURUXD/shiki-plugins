@@ -39,10 +39,11 @@ type IndexFile struct {
 }
 
 type IndexSource struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
-	Lang string `json:"lang"`
-	NSFW bool   `json:"nsfw,omitempty"`
+	Key           string `json:"key"`
+	Name          string `json:"name"`
+	Lang          string `json:"lang"`
+	NSFW          bool   `json:"nsfw,omitempty"`
+	ContentRating string `json:"contentRating,omitempty"`
 }
 
 const (

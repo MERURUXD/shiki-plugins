@@ -22,7 +22,7 @@ var digits = regexp.MustCompile(`^[1-9][0-9]{0,15}$`)
 type source struct{}
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "zazhimi", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "zazhimi", Version: "1.0.1", Sources: []sdk.Source{source{}}})
 }
 func main() {}
 
@@ -32,7 +32,7 @@ var categories = sdk.Field{Key: "category", Name: "分类", Type: sdk.FieldSelec
 }}
 
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: "zazhimi", Name: "杂志迷", Lang: "zh", MihonIDs: []int64{legacyID},
+	return sdk.SourceInfo{Key: "zazhimi", Name: "杂志迷", Lang: "zh", ContentRating: sdk.RatingSafe, MihonIDs: []int64{legacyID},
 		Hosts: []string{"android2026.zazhimi.net", "api.zazhimi.net", "img2020.zazhimi.net", "www.zazhimi.net"}, RateLimit: 2, Filters: []sdk.Field{categories}}
 }
 

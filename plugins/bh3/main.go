@@ -32,10 +32,10 @@ var _ sdk.Source = source{}
 
 func main() {}
 
-func init() { sdk.Register(sdk.Plugin{ID: "bh3", Version: "1.0.0", Sources: []sdk.Source{source{}}}) }
+func init() { sdk.Register(sdk.Plugin{ID: "bh3", Version: "1.0.1", Sources: []sdk.Source{source{}}}) }
 
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: "bh3", Name: "《崩坏3》IP站", Lang: "zh",
+	return sdk.SourceInfo{Key: "bh3", Name: "《崩坏3》IP站", Lang: "zh", ContentRating: sdk.RatingSafe,
 		Hosts: []string{"comic.bh3.com", cdn}, RateLimit: 1}
 }
 

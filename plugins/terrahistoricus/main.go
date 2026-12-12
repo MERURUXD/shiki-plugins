@@ -30,11 +30,11 @@ var _ sdk.Source = source{}
 func main() {}
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "terrahistoricus", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "terrahistoricus", Version: "1.0.1", Sources: []sdk.Source{source{}}})
 }
 
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: "terrahistoricus", Name: "泰拉记事社", Lang: "zh", HasLatest: true, RateLimit: 3,
+	return sdk.SourceInfo{Key: "terrahistoricus", Name: "泰拉记事社", Lang: "zh", ContentRating: sdk.RatingSafe, HasLatest: true, RateLimit: 3,
 		Hosts: []string{"comic.hypergryph.com", "web.hycdn.cn", "res01.hycdn.cn"}}
 }
 

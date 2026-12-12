@@ -28,12 +28,12 @@ var (
 type source struct{}
 
 func init() {
-	sdk.Register(sdk.Plugin{ID: "manhuashe", Version: "1.0.0", Sources: []sdk.Source{source{}}})
+	sdk.Register(sdk.Plugin{ID: "manhuashe", Version: "1.0.1", Sources: []sdk.Source{source{}}})
 }
 func main() {}
 
 func (source) Info() sdk.SourceInfo {
-	return sdk.SourceInfo{Key: "manhuashe", Name: "漫画社", Lang: "zh", NSFW: true,
+	return sdk.SourceInfo{Key: "manhuashe", Name: "漫画社", Lang: "zh", ContentRating: sdk.RatingMixed, NSFW: true,
 		MihonIDs: []int64{mihonID}, HasLatest: true, RateLimit: 2,
 		Hosts: []string{"www.311s.com", "comic.5um.net", "manhua.5um.net"}}
 }
