@@ -65,5 +65,3 @@ The packager preserves historical files and rejects different bytes for an alrea
 ## Configure CI
 
 Set the repository Actions secret `SHIKI_READ_TOKEN` to a read-only Contents credential scoped to the private Shiki repository. Linux, macOS, and Windows jobs use temporary signing keys. Fork pull requests receive no secrets and fetch Shiki anonymously, so their checks fail while Shiki is private.
-
-OpenCodeReview uses the `OCR_LLM_URL` and `OCR_LLM_AUTH_TOKEN` secrets and the `OCR_LLM_MODEL` variable. Set `OCR_LLM_USE_ANTHROPIC` or `OCR_LLM_EXTRA_BODY` when the model provider requires them. Ready pull requests from the same repository trigger automated review. Authorized collaborators can request another review with `/open-code-review`.
