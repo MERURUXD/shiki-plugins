@@ -64,4 +64,4 @@ The packager preserves historical files and rejects different bytes for an alrea
 
 ## Configure CI
 
-Set the repository Actions secret `SHIKI_READ_TOKEN` to a read-only Contents credential scoped to the private Shiki repository. Linux, macOS, and Windows jobs use temporary signing keys. A trusted same-repository branch is required to complete private dependency checks for a fork pull request.
+Set the repository Actions secret `SHIKI_READ_TOKEN` to a read-only Contents credential scoped to the private Shiki repository. Linux, macOS, and Windows jobs use temporary signing keys. Fork pull requests receive no secrets and fetch Shiki anonymously, so their checks fail while Shiki is private.
