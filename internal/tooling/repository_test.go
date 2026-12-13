@@ -132,6 +132,28 @@ func TestVerifyRepository(t *testing.T) {
 	})
 }
 
+func TestPublishedPublicKey(t *testing.T) {
+	key, _ := repositoryTestKey(t)
+	other, _ := repositoryTestKey(t)
+	dir := t.TempDir()
+	if err := verifyPublishedKey(dir, key); err == nil {
+		t.Fatal("accepted a distribution without repo.pub")
+	}
+	// The key file given may lack the prefix; the published one never does.
+	if err := publishPublicKey(dir, strings.TrimPrefix(key, "ed25519:")+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "repo.pub")); err != nil || string(got) != key+"\n" {
+		t.Fatalf("repo.pub = %q, %v", got, err)
+	}
+	if err := verifyPublishedKey(dir, key); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyPublishedKey(dir, other); err == nil {
+		t.Fatal("accepted another key")
+	}
+}
+
 func TestReleaseHistory(t *testing.T) {
 	key, private := repositoryTestKey(t)
 	baseline, previous := repositoryFixture(t, "2.0.0", "current published wasm")

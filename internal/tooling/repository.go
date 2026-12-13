@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -57,6 +58,31 @@ var (
 	repositoryVersionPattern = regexp.MustCompile(`^` + repositoryVersion + `$`)
 	historyAssetPattern      = regexp.MustCompile(`^` + repositoryID + `-` + repositoryVersion + `\.(?:wasm|png|jpg|webp)$`)
 )
+
+// publicKeyFile is where a distribution publishes its key, so that Shiki can
+// add it by its index URL alone. It proves nothing to a verifier, who brings
+// the key from elsewhere.
+const publicKeyFile = "repo.pub"
+
+// publishPublicKey writes the trusted key into a distribution, in the form
+// Shiki reads whether or not the file given had the prefix.
+func publishPublicKey(dir, publicKey string) error {
+	key := "ed25519:" + strings.TrimPrefix(strings.TrimSpace(publicKey), "ed25519:")
+	return os.WriteFile(filepath.Join(dir, publicKeyFile), []byte(key+"\n"), 0o644)
+}
+
+// verifyPublishedKey checks that a distribution publishes the trusted key.
+func verifyPublishedKey(dir, publicKey string) error {
+	published, err := os.ReadFile(filepath.Join(dir, publicKeyFile))
+	if err != nil {
+		return fmt.Errorf("published public key: %w", err)
+	}
+	trim := func(s string) string { return strings.TrimPrefix(strings.TrimSpace(s), "ed25519:") }
+	if trim(string(published)) != trim(publicKey) {
+		return fmt.Errorf("%s differs from the trusted public key", publicKeyFile)
+	}
+	return nil
+}
 
 // VerifyRepository verifies a local shiki-repo output against an independently
 // trusted key, then checks every module and icon referenced by the index.
