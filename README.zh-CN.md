@@ -6,9 +6,15 @@
 
 ## 安装与更新
 
-1. 从插件仓库运营方取得已签名的 `index.json` 的 HTTPS 地址。
-2. 使用 Shiki 管理员账户以该地址添加插件仓库，再从索引中选择并安装插件。
+1. 使用 Shiki 管理员账户，以下方地址添加插件仓库；也可填写其他运营方提供的已签名 `index.json` 的 HTTPS 地址。
+2. 从索引中选择并安装插件。
 3. 更新时刷新同一仓库，为已安装的插件应用可用更新。
+
+```text
+https://raw.githubusercontent.com/MERURUXD/shiki-plugins/dist/index.json
+```
+
+Shiki 服务端须能直接或经代理设置访问 `raw.githubusercontent.com`。本仓库签名公钥的指纹为 `SHA256:ZuysRFbeXZfiadi3PgersEFFfvtB8fMEq44GS21t648`。
 
 ### 公钥
 
@@ -18,7 +24,7 @@
 
 仓库改用其他密钥签名时，Shiki 保留已固定的公钥，拒绝刷新、安装和更新。向运营方确认后再接受新指纹。
 
-GitHub 仓库保存插件源代码。请向运营方获取安装地址。管理员也可通过 API 添加和刷新仓库，并安装和更新插件，对应 `POST /api/v1/repos`、`POST /api/v1/repos/{id}/refresh`、`POST /api/v1/plugins` 和 `POST /api/v1/plugins/{id}/update`。[Shiki API 类型](https://github.com/MERURUXD/shiki/blob/main/api/api.go)
+`main` 分支保存插件源代码，签名发布内容由 `dist` 分支提供。管理员也可通过 API 添加和刷新仓库，并安装和更新插件，对应 `POST /api/v1/repos`、`POST /api/v1/repos/{id}/refresh`、`POST /api/v1/plugins` 和 `POST /api/v1/plugins/{id}/update`。[Shiki API 类型](https://github.com/MERURUXD/shiki/blob/main/api/api.go)
 
 ## 插件列表
 

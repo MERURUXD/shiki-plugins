@@ -62,7 +62,7 @@ go run ./cmd/pluginctl package --key "/path/to/repo.key" --public-key "/path/to/
 go run ./cmd/pluginctl verify --dir build/release --public-key "/path/to/repo.pub"
 ```
 
-The packager preserves historical files and rejects different bytes for an already published version. If you encounter a conflict, bump that plugin's version, regenerate the README tables with `pluginctl docs`, and rerun the checks. Once verified, publish the output at your existing HTTPS distribution location and retain it as the next baseline. Check for any intervening publication before distributing an update. [Install and update](../README.md#install-and-update)
+The packager preserves historical files and rejects different bytes for an already published version. If you encounter a conflict, bump that plugin's version, regenerate the README tables with `pluginctl docs`, and rerun the checks. Once verified, publish the output over HTTPS and retain it as the next baseline. The official distribution is the `dist` branch of this repository: commit the new output on top of it, since merging into `main` publishes nothing. A new signing key also changes the fingerprint in both READMEs. Check for any intervening publication before distributing an update. [Install and update](../README.md#install-and-update)
 
 ## Configure CI
 

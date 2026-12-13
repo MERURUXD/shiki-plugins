@@ -6,9 +6,15 @@ Source plugins for [Shiki](https://github.com/MERURUXD/shiki), a manga library s
 
 ## Install and update
 
-1. Obtain the HTTPS URL of a signed `index.json` from your repository operator.
-2. As a Shiki administrator, add the repository with that URL, then select a plugin from the index and install it.
+1. As a Shiki administrator, add the repository by the URL below, or by the HTTPS URL of a signed `index.json` from another operator.
+2. Select a plugin from the index and install it.
 3. To update, refresh the same repository and apply the available update to the installed plugin.
+
+```text
+https://raw.githubusercontent.com/MERURUXD/shiki-plugins/dist/index.json
+```
+
+The Shiki server must be able to reach `raw.githubusercontent.com`, directly or through its proxy setting. This repository signs with the key of fingerprint `SHA256:ZuysRFbeXZfiadi3PgersEFFfvtB8fMEq44GS21t648`.
 
 ### Public keys
 
@@ -18,7 +24,7 @@ To verify instead, obtain the public key or its `SHA256:` fingerprint from the o
 
 If a repository starts signing with another key, Shiki keeps the pinned one and refuses refreshes, installs and updates. Confirm the change with the operator before accepting the new fingerprint.
 
-The GitHub repository contains the plugin source code. Ask your operator for an installation URL. Administrators using the API can use `POST /api/v1/repos`, `POST /api/v1/plugins`, `POST /api/v1/repos/{id}/refresh`, and `POST /api/v1/plugins/{id}/update`. [Shiki API types](https://github.com/MERURUXD/shiki/blob/main/api/api.go)
+The `main` branch holds the plugin source code; the signed release is served from the `dist` branch. Administrators using the API can use `POST /api/v1/repos`, `POST /api/v1/plugins`, `POST /api/v1/repos/{id}/refresh`, and `POST /api/v1/plugins/{id}/update`. [Shiki API types](https://github.com/MERURUXD/shiki/blob/main/api/api.go)
 
 ## Plugins
 
