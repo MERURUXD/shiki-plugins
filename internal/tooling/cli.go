@@ -108,6 +108,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if err != nil {
 			return err
 		}
+		if err := verifyPublishedKey(output, publicKey); err != nil {
+			return err
+		}
 		fmt.Fprintf(stdout, "Verified Ed25519 signature and artifact integrity for %d plugin(s)\n", len(index.Plugins))
 		return nil
 	}
@@ -229,6 +232,9 @@ func finishPackage(ctx context.Context, checked checkedArtifacts, key, name, bas
 	}
 	if !reflect.DeepEqual(index.Plugins, checked.index.Plugins) {
 		return errors.New("release assets differ from the verified build")
+	}
+	if err := publishPublicKey(out, publicKey); err != nil {
+		return err
 	}
 	if baseline != "" {
 		return CarryHistory(baseline, out)

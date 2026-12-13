@@ -43,7 +43,9 @@ The local override uses the SDK and Runtime from the selected checkout, includin
 
 ## Package and distribute
 
-Work from the approved plugin checkout. `package` checks the release-eligible plugins and uses Shiki's `shiki-repo` to sign a repository in a new directory. The default output is `dist`. Keep the private key on the maintainer's machine. Save the corresponding `ed25519:` public key in `repo.pub` and share it with users through a trusted channel.
+Work from the approved plugin checkout. `package` checks the release-eligible plugins and uses Shiki's `shiki-repo` to sign a repository in a new directory. The default output is `dist`. Keep the private key on the maintainer's machine. Save the corresponding `ed25519:` public key in a `repo.pub` file kept with the private key.
+
+The packager writes that key to `repo.pub` in the output, beside `index.json`, so that Shiki can add the repository by its URL alone; `verify` checks it. Publish it with the other files. Also give users the key or its fingerprint through another channel, so that they can check what they pinned. Changing the signing key makes every existing installation ask its administrator to accept the new one.
 
 For a repository that has never distributed versioned plugin artifacts, use `shiki-repo keygen` from a Shiki checkout and save the printed public key. Then package the first release.
 

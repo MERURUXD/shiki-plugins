@@ -6,9 +6,17 @@
 
 ## 安装与更新
 
-1. 从插件仓库运营方取得已签名的 `index.json` 的 HTTPS 地址和对应的 Ed25519 公钥，并通过可信渠道核对公钥。
-2. 使用 Shiki 管理员账户，以该地址和公钥添加插件仓库，再从索引中选择并安装插件。
+1. 从插件仓库运营方取得已签名的 `index.json` 的 HTTPS 地址。
+2. 使用 Shiki 管理员账户以该地址添加插件仓库，再从索引中选择并安装插件。
 3. 更新时刷新同一仓库，为已安装的插件应用可用更新。
+
+### 公钥
+
+仅填写地址时，Shiki 经 HTTPS 从索引同目录的 `repo.pub` 取得 Ed25519 公钥并固定。此方式需要接口级别 10 及以上的 Shiki 服务端，并在添加时信任提供文件的一方。
+
+如需核对，另经可信渠道向运营方取得公钥或 `SHA256:` 指纹：添加时填写公钥，或在添加后比对 Shiki 显示的指纹。旧版服务端必须填写公钥。
+
+仓库改用其他密钥签名时，Shiki 保留已固定的公钥，拒绝刷新、安装和更新。向运营方确认后再接受新指纹。
 
 GitHub 仓库保存插件源代码。请向运营方获取安装地址。管理员也可通过 API 添加和刷新仓库，并安装和更新插件，对应 `POST /api/v1/repos`、`POST /api/v1/repos/{id}/refresh`、`POST /api/v1/plugins` 和 `POST /api/v1/plugins/{id}/update`。[Shiki API 类型](https://github.com/MERURUXD/shiki/blob/main/api/api.go)
 
