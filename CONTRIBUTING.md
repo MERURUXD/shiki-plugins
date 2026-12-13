@@ -2,7 +2,7 @@
 
 ## Set up a checkout
 
-Use the Go version in [go.mod](go.mod). The commands are the same on Windows, macOS, and Linux. Configure Git access to the private [Shiki repository](https://github.com/MERURUXD/shiki) and set `GOPRIVATE` to include `github.com/MERURUXD/shiki`. Use your Git credential manager or SSH configuration.
+Use the Go version in [go.mod](go.mod). The commands are the same on Windows, macOS, and Linux. The build downloads the pinned [Shiki](https://github.com/MERURUXD/shiki) SDK and Runtime as public Go modules.
 
 ```text
 go mod download
