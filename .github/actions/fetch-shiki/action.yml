@@ -1,9 +1,9 @@
 name: Fetch pinned Shiki dependencies
-description: Download the SDK and Runtime with a read-only credential scoped to Shiki.
+description: Download the SDK and Runtime, using a read-only credential while Shiki is private.
 inputs:
   token:
-    description: A GitHub token with read-only Contents access to MERURUXD/shiki.
-    required: true
+    description: A GitHub token with read-only Contents access to MERURUXD/shiki. Leave empty to fetch anonymously.
+    required: false
 runs:
   using: composite
   steps:
@@ -18,23 +18,24 @@ runs:
           const os = require('node:os');
           const path = require('node:path');
           const token = process.env.SHIKI_READ_TOKEN;
-          if (!token) throw new Error('Configure the SHIKI_READ_TOKEN Actions secret.');
           const modulePath = 'github.com/MERURUXD/shiki';
           const lock = JSON.parse(fs.readFileSync('shiki.lock.json', 'utf8'));
           if (lock.module !== modulePath || typeof lock.version !== 'string' || !lock.version) {
             throw new Error('The Shiki lock must pin a Runtime version.');
           }
-          const credential = Buffer.from(`x-access-token:${token}`).toString('base64');
-          core.setSecret(credential);
-          const env = {
-            ...process.env,
-            GIT_TERMINAL_PROMPT: '0',
-            GIT_CONFIG_COUNT: '2',
-            GIT_CONFIG_KEY_0: `http.https://${modulePath}.extraheader`,
-            GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${credential}`,
-            GIT_CONFIG_KEY_1: `http.https://${modulePath}.git.extraheader`,
-            GIT_CONFIG_VALUE_1: `AUTHORIZATION: basic ${credential}`,
-          };
+          // Fork pull requests get no secrets; they can fetch once Shiki is public.
+          const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+          if (token) {
+            const credential = Buffer.from(`x-access-token:${token}`).toString('base64');
+            core.setSecret(credential);
+            Object.assign(env, {
+              GIT_CONFIG_COUNT: '2',
+              GIT_CONFIG_KEY_0: `http.https://${modulePath}.extraheader`,
+              GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${credential}`,
+              GIT_CONFIG_KEY_1: `http.https://${modulePath}.git.extraheader`,
+              GIT_CONFIG_VALUE_1: `AUTHORIZATION: basic ${credential}`,
+            });
+          }
           delete env.SHIKI_READ_TOKEN;
           const args = ['mod', 'download'];
           execFileSync('go', [...args, `${modulePath}/sdk`], { env, stdio: 'inherit' });
