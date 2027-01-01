@@ -184,3 +184,142 @@ func TestPackageRequiresExplicitHistory(t *testing.T) {
 		})
 	}
 }
+
+func TestPreflightArguments(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, want string
+		args       []string
+	}{
+		{"missing baseline", "--baseline is required", []string{"--out", "candidate", "--public-key", "trusted.pub"}},
+		{"missing output", "--out is required", []string{"--baseline", "dist", "--public-key", "trusted.pub"}},
+		{"missing trusted key", "--public-key is required", []string{"--baseline", "dist", "--out", "candidate"}},
+		{"plugin ID", "does not accept positional arguments", []string{"example"}},
+		{"private key", "flag provided but not defined", []string{"--key", "unused"}},
+		{"local checkout", "flag provided but not defined", []string{"--shiki", "unused"}},
+		{"first release", "flag provided but not defined", []string{"--first-release"}},
+		{"name override", "flag provided but not defined", []string{"--name", "other"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := Run(t.Context(), append([]string{"preflight"}, test.args...), &bytes.Buffer{}, &bytes.Buffer{})
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("preflight returned %v, want %q", err, test.want)
+			}
+		})
+	}
+}
+
+func TestPreflightRequiresReleasePluginsAndFreshOutput(t *testing.T) {
+	t.Parallel()
+	key, _ := repositoryTestKey(t)
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "trusted.pub")
+	writeTestFile(t, keyPath, key)
+	for _, test := range []struct{ status, want string }{
+		{"paused", "no plugins eligible for release"},
+		{"release", "already exists"},
+	} {
+		root := fixtureCatalog(t, `{"example":"`+test.status+`"}`, "example")
+		args := []string{"preflight", "--root", root, "--baseline", dir, "--public-key", keyPath, "--out", dir}
+		if err := Run(t.Context(), args, &bytes.Buffer{}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Fatalf("preflight with %s plugin returned %v, want %q", test.status, err, test.want)
+		}
+	}
+}
+
+func TestFinishPreflight(t *testing.T) {
+	t.Parallel()
+	trusted, signingKey := repositoryTestKey(t)
+	temporary, throwaway := repositoryTestKey(t)
+	dir, current := repositoryFixture(t, "2.0.0", "current module")
+	current.Name = defaultRepositoryName
+	signRepositoryFixture(t, dir, current, throwaway)
+	verified, err := VerifyRepository(dir, temporary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := checkedArtifacts{index: verified, temporaryPublicKey: temporary}
+
+	for _, test := range []struct {
+		name    string
+		version string
+		edit    func(*Index)
+		tamper  func(*testing.T, string)
+		changed bool
+		wantErr string
+	}{
+		{name: "same index with a different signature", version: "2.0.0"},
+		{name: "new version", version: "1.0.0", changed: true},
+		{name: "repository renamed", version: "2.0.0", changed: true, edit: func(i *Index) {
+			i.Name = "Previous name"
+		}},
+		{name: "source metadata changed", version: "2.0.0", changed: true, edit: func(i *Index) {
+			i.Plugins[0].Sources[0].ContentRating = "adult"
+		}},
+		{name: "bad signature", version: "2.0.0", wantErr: "signature", tamper: func(t *testing.T, dir string) {
+			writeRepositoryFile(t, dir, "index.json.sig", []byte("invalid"))
+		}},
+		{name: "wrong published key", version: "2.0.0", wantErr: "repo.pub", tamper: func(t *testing.T, dir string) {
+			writeRepositoryFile(t, dir, "repo.pub", []byte(temporary))
+		}},
+		{name: "damaged indexed module", version: "1.0.0", wantErr: "signed SHA-256", tamper: func(t *testing.T, dir string) {
+			writeRepositoryFile(t, dir, "example-1.0.0.wasm", []byte("changed"))
+		}},
+		{name: "unindexed module conflict", version: "1.0.0", wantErr: "publish a new plugin version", tamper: func(t *testing.T, dir string) {
+			writeRepositoryFile(t, dir, "example-2.0.0.wasm", []byte("previously released"))
+		}},
+		{name: "unindexed icon conflict", version: "1.0.0", wantErr: "publish a new plugin version", tamper: func(t *testing.T, dir string) {
+			writeRepositoryFile(t, dir, "example-2.0.0.png", []byte("previously released"))
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			baseline, previous := repositoryFixture(t, test.version, "current module")
+			previous.Name = defaultRepositoryName
+			if test.edit != nil {
+				test.edit(&previous)
+			}
+			signRepositoryFixture(t, baseline, previous, signingKey)
+			writeRepositoryFile(t, baseline, "repo.pub", []byte(trusted))
+			writeRepositoryFile(t, baseline, "example-0.9.0.wasm", []byte("historical module"))
+			if test.tamper != nil {
+				test.tamper(t, baseline)
+			}
+
+			out := filepath.Join(t.TempDir(), "candidate")
+			stage, err := newOutputStage(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stage.close()
+			if err := os.CopyFS(filepath.Join(stage.dir, releaseArchive), os.DirFS(dir)); err != nil {
+				t.Fatal(err)
+			}
+			err = finishPreflight(t.Context(), checked, baseline, trusted, stage, &bytes.Buffer{})
+			if test.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("preflight returned %v, want %q", err, test.wantErr)
+			}
+			if !test.changed {
+				if _, err := os.Lstat(out); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("unexpected output: %v", err)
+				}
+				return
+			}
+			if err := verifyPublishedKey(out, temporary); err != nil {
+				t.Fatal(err)
+			}
+			got, err := VerifyRepository(out, temporary)
+			if err != nil || !reflect.DeepEqual(got, current) {
+				t.Fatalf("candidate index = %+v, %v", got, err)
+			}
+			// The verified module, icon, index, signature and key exhaust the directory.
+			files, err := os.ReadDir(out)
+			if err != nil || len(files) != 5 {
+				t.Fatalf("candidate files = %v, %v", files, err)
+			}
+		})
+	}
+}

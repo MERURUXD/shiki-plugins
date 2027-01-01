@@ -223,12 +223,18 @@ func hashAsset(root *os.Root, name string) (string, int64, error) {
 // publication snapshot. The pinned key authenticates the baseline index; the
 // caller supplies the full historical snapshot from a trusted source.
 func CheckHistory(previousDir string, current Index, publicKey string) error {
-	if _, err := VerifyRepository(previousDir, publicKey); err != nil {
-		return fmt.Errorf("verify release baseline: %w", err)
+	_, err := verifiedHistory(previousDir, current, publicKey)
+	return err
+}
+
+func verifiedHistory(previousDir string, current Index, publicKey string) (Index, error) {
+	previous, err := VerifyRepository(previousDir, publicKey)
+	if err != nil {
+		return Index{}, fmt.Errorf("verify release baseline: %w", err)
 	}
 	root, err := os.OpenRoot(previousDir)
 	if err != nil {
-		return err
+		return Index{}, err
 	}
 	defer root.Close()
 	for _, plugin := range current.Plugins {
@@ -242,14 +248,14 @@ func CheckHistory(previousDir string, current Index, publicKey string) error {
 				continue
 			}
 			if err != nil {
-				return fmt.Errorf("read historical asset %s: %w", asset.URL, err)
+				return Index{}, fmt.Errorf("read historical asset %s: %w", asset.URL, err)
 			}
 			if digest != asset.SHA256 {
-				return versionConflict(asset.URL, digest, asset.SHA256)
+				return Index{}, versionConflict(asset.URL, digest, asset.SHA256)
 			}
 		}
 	}
-	return nil
+	return previous, nil
 }
 
 func versionConflict(name, historical, candidate string) error {
