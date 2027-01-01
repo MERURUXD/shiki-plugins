@@ -58,6 +58,12 @@ Preflight verifies the baseline and checks historical file hashes for version co
 
 To test publication locally, run `bash .github/scripts/test-publish.sh` from a committed checkout with Go, Git, jq and shasum. It uses a local bare remote and disposable keys. It checks signature rejection, a stale baseline, preservation of old files and exclusion of unrelated output.
 
+### Verify the release key without publishing
+
+Select **Actions → Verify release signing → Run workflow** on `main` after provisioning the environment. This uses the real signing secret. For a check without it, use the CI dry run above.
+
+The [read-only workflow](../.github/workflows/verify-signing.yml) rebuilds the current release with `preflight --reproduce`. A different release fails before signing. A fresh protected runner verifies the candidate against the published index, runs the production signing step and checks the result against the pinned public key. Both index and signature must match `dist` byte for byte. Only the throwaway candidate travels between jobs. The workflow has no push step and never uploads the production-signed output.
+
 ### Maintainer setup
 
 1. Protect `main` and review changes to the workflow, signing script, public key and dependency pins. Create a GitHub Actions environment named `plugin-release`. Restrict deployments to the **branch** `main`. Add required reviewers if every publication needs approval.
@@ -91,4 +97,4 @@ The packager preserves historical files and rejects different bytes for an alrea
 
 ## Configure CI
 
-Validation fetches the pinned Shiki modules anonymously, including for fork pull requests. Only the [protected publication job](#maintainer-setup) needs a signing secret.
+Validation fetches the pinned Shiki modules anonymously, including for fork pull requests. Only the protected publish and signing verification jobs use the [release secret](#maintainer-setup).

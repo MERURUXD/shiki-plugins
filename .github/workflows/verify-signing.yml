@@ -1,0 +1,88 @@
+name: Verify release signing
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  GOPRIVATE: github.com/MERURUXD/shiki
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
+
+jobs:
+  rebuild:
+    if: github.repository == 'MERURUXD/shiki-plugins' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      baseline: ${{ steps.build.outputs.baseline }}
+      digest: ${{ steps.build.outputs.digest }}
+      artifact: reproduce-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dist
+          path: dist
+          persist-credentials: false
+      - id: build
+        run: |
+          go run ./cmd/pluginctl preflight --reproduce --baseline dist --public-key .github/release.pub --out candidate
+          cmp dist/index.json candidate/index.json
+          echo "baseline=$(git -C dist rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "digest=$(sha256sum candidate/index.json | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reproduce-${{ github.run_attempt }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    needs: rebuild
+    environment: plugin-release
+    concurrency:
+      group: publish-dist
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASELINE: ${{ needs.rebuild.outputs.baseline }}
+      INDEX_SHA: ${{ needs.rebuild.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dist
+          path: dist
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.rebuild.outputs.artifact }}
+          path: candidate
+      - name: Require the exact published index before signing
+        run: |
+          bash .github/scripts/publish.sh prepare
+          cmp dist/index.json candidate/index.json
+      - name: Sign with the release key
+        run: bash .github/scripts/publish.sh sign
+        env:
+          SHIKI_SIGNING_KEY: ${{ secrets.SHIKI_SIGNING_KEY }}
+      - name: Verify signature and compare with dist
+        run: |
+          bash .github/scripts/publish.sh verify
+          echo "Reproduced the signed index at $BASELINE from $GITHUB_SHA. No publication." >> "$GITHUB_STEP_SUMMARY"
+          sha256sum signed/index.json signed/index.json.sig

@@ -24,7 +24,7 @@ const usage = `Usage: pluginctl COMMAND [flags] [plugin ...]
   build      Export verified WASM reactors to a new directory
   docs       Refresh both README plugin tables from the runtime Manifests
   icons      Check the generated artwork (--write to regenerate)
-  preflight  Stage a temporary signed release only when the baseline differs
+  preflight  Stage a temporary signed release if changed, or reproduce the baseline
   package    Build and sign release-eligible plugins for local distribution
   verify     Verify a signed repository's index, modules, and icons
 
@@ -51,7 +51,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	release := command == "package" || command == "preflight"
 	var repoPath, shiki, output, key, trustedKey, baseline, name string
 	var jobs int
-	var write, firstRelease bool
+	var write, firstRelease, reproduce bool
 	if command != "verify" {
 		flags.StringVar(&repoPath, "root", "", "plugin repository (default: discover from working directory)")
 	}
@@ -69,7 +69,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	case "icons":
 		flags.BoolVar(&write, "write", false, "regenerate the original artwork")
 	case "preflight":
-		flags.StringVar(&output, "out", "", "new directory for current release assets if changed (required)")
+		flags.StringVar(&output, "out", "", "new directory for current release assets (required)")
+		flags.BoolVar(&reproduce, "reproduce", false, "stage only an unchanged release and fail if it differs")
 	case "package":
 		flags.StringVar(&output, "out", "", "new release output directory (default: dist in repository)")
 		flags.StringVar(&key, "key", "", "shiki-repo private key file")
@@ -215,7 +216,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return updateReadmes(root, plugins, checked.index, false)
 	}
 	if command == "preflight" {
-		return finishPreflight(ctx, checked, baseline, publicKey, stage, stdout)
+		return finishPreflight(ctx, checked, baseline, publicKey, stage, reproduce, stdout)
 	}
 	archive := ""
 	if command == "package" {
@@ -239,7 +240,7 @@ func readPublicKey(path string) (string, error) {
 	return string(data), err
 }
 
-func finishPreflight(ctx context.Context, checked checkedArtifacts, baseline, publicKey string, stage *outputStage, stdout io.Writer) error {
+func finishPreflight(ctx context.Context, checked checkedArtifacts, baseline, publicKey string, stage *outputStage, reproduce bool, stdout io.Writer) error {
 	previous, err := verifiedHistory(baseline, checked.index, publicKey)
 	if err != nil {
 		return err
@@ -247,7 +248,11 @@ func finishPreflight(ctx context.Context, checked checkedArtifacts, baseline, pu
 	if err := verifyPublishedKey(baseline, publicKey); err != nil {
 		return err
 	}
-	if reflect.DeepEqual(previous, checked.index) {
+	unchanged := reflect.DeepEqual(previous, checked.index)
+	if reproduce && !unchanged {
+		return errors.New("release differs from the baseline, refusing to reproduce it")
+	}
+	if unchanged && !reproduce {
 		fmt.Fprintln(stdout, "Release unchanged")
 		return nil
 	}

@@ -35,9 +35,11 @@ INDEX_SHA=$(shasum -a 256 candidate/index.json | cut -d' ' -f1)
 script=.github/scripts/publish.sh
 bash "$script" prepare
 SHIKI_SIGNING_KEY=$(cat "$scratch/wrong") bash "$script" sign
+if bash "$script" verify; then exit 1; fi
 if bash "$script" publish; then exit 1; fi
 mv signed "$scratch/rejected"
 SHIKI_SIGNING_KEY=$(cat "$scratch/key") bash "$script" sign
+if bash "$script" verify; then exit 1; fi
 echo unrelated > signed/extra
 if BASELINE=stale bash "$script" publish; then exit 1; fi
 test "$(git --git-dir="$scratch/remote" rev-parse dist)" = "$BASELINE"
@@ -47,3 +49,14 @@ git clone -q -b dist "$scratch/remote" "$scratch/published"
 test ! -e "$scratch/published/extra"
 test "$(cat "$scratch/published/retired-1.0.0.wasm")" = historical
 cmp candidate/index.json "$scratch/published/index.json"
+
+mv signed "$scratch/first-signature"
+mv candidate "$scratch/first-candidate"
+BASELINE=$(git -C dist rev-parse HEAD)
+"$scratch/pluginctl" preflight --reproduce --baseline dist --public-key .github/release.pub --out candidate
+INDEX_SHA=$(shasum -a 256 candidate/index.json | cut -d' ' -f1)
+bash "$script" prepare
+cmp dist/index.json candidate/index.json
+SHIKI_SIGNING_KEY=$(cat "$scratch/key") bash "$script" sign
+bash "$script" verify
+test "$(git --git-dir="$scratch/remote" rev-parse dist)" = "$BASELINE"
