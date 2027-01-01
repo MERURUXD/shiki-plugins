@@ -21,11 +21,11 @@ go run ./cmd/pluginctl icons
 
 ## Update dependencies
 
-[go.mod](../go.mod) pins the SDK and Go version. [shiki.lock.json](../shiki.lock.json) pins the Shiki Runtime revision and module checksums. The default gate resolves both pinned modules through Go with Git credentials.
+[go.mod](../go.mod) pins the SDK and Go version. [shiki.lock.json](../shiki.lock.json) pins the Shiki Runtime revision and module checksums. The default gate resolves both pinned modules through Go from public repositories.
 
 1. Choose one full Shiki commit SHA for the SDK and Runtime. Set the SDK pin with `go get github.com/MERURUXD/shiki/sdk@<commit>`.
 2. Run `go mod download -json github.com/MERURUXD/shiki@<commit>`. Record the full SHA and the reported `Version`, `Sum`, and `GoModSum` in the Runtime lock file.
-3. Verify the default gate from a fresh checkout with authorized credentials. Review changed artifact bytes against release history before proposing a release.
+3. Verify the default gate from a fresh public checkout. Review changed artifact bytes against release history before proposing a release.
 
 ## Test a local Shiki checkout
 
@@ -41,9 +41,32 @@ The local override uses the SDK and Runtime from the selected checkout, includin
 - Add a case to [tests/fixtures/smoke.json](../tests/fixtures/smoke.json) for each source in the Manifest. Reuse the plugin's routes and test data where practical. Assert the guest's results through the host SDK boundary.
 - Use original artwork for a plugin icon. The existing embedded icons are original geometric designs. Reuse `assets/default-icon.png` when a source needs generic artwork. `go run ./cmd/pluginctl icons` checks the generated images. Use `go run ./cmd/pluginctl icons --write` to regenerate them after editing the designs. Preserve the bytes of versioned icons already distributed.
 
+## Publish to dist
+
+The [CI workflow](../.github/workflows/ci.yml) validates every plugin on Linux, macOS and Windows. After all three pass on the official `main` branch, it compares the complete `dist` checkout with the plugins marked `release` in [catalog.json](../catalog.json). Pull requests, forks and other refs cannot publish. A maintainer must approve any promotion.
+
+- Push to `main` to publish changed releases automatically. An unchanged index skips the protected job.
+- For a manual check, select **Actions → CI → Run workflow**, choose `main` and leave **dry_run** checked. Uncheck it to retry publication after resolving a failure.
+- To reproduce preflight locally, use a fresh checkout of the distribution and a new output path.
+
+```text
+git clone --single-branch --branch dist https://github.com/MERURUXD/shiki-plugins.git build/baseline
+go run ./cmd/pluginctl preflight --baseline build/baseline --public-key .github/release.pub --out build/candidate
+```
+
+Preflight verifies the baseline and checks historical file hashes for version conflicts. A change produces a candidate with current assets and a throwaway signature. Never distribute this directory. Dry runs need no release secret and never push.
+
+### Maintainer setup
+
+1. Protect `main` and review changes to the workflow, signing script, public key and dependency pins. Create a GitHub Actions environment named `plugin-release`. Restrict deployments to the **branch** `main`. Add required reviewers if every publication needs approval.
+2. Verify the [pinned public key](../.github/release.pub) against the existing offline copy and the [published fingerprint](../README.md#install-and-update). Store the **existing** private key file contents in the environment secret `SHIKI_SIGNING_KEY`. Keep an offline backup. Never paste a key into a command, log or workflow input. If the key is unavailable, leave publication blocked. Do not generate a replacement.
+3. Allow the publish job's `GITHUB_TOKEN` to push fast-forward updates to `dist`. The workflow requests `contents: write` only there. If a ruleset requires PRs or signed Git commits on `dist`, use the approved manual path below until an appropriate publishing identity is allowed.
+
+A fresh runner checks the preflight index digest and uses the pinned Shiki tool to sign the same modules. It compares index bytes, verifies the signed files with `pluginctl verify`, preserves historical assets and checks both remote heads before committing. Publication is serialized. A rejected push leaves the remote untouched. If either branch moved or the candidate expired, start a new run on current `main`. For signature failures, verify the configured key and baseline against the trusted pin. For a same-version conflict, bump the affected version and regenerate both README tables.
+
 ## Package and distribute
 
-Work from the approved plugin checkout. `package` checks the release-eligible plugins and uses Shiki's `shiki-repo` to sign a repository in a new directory. The default output is `dist`. Keep the private key on the maintainer's machine. Save the corresponding `ed25519:` public key in a `repo.pub` file kept with the private key.
+Work from the approved plugin checkout. `package` checks the release-eligible plugins and uses Shiki's `shiki-repo` to sign a repository in a new directory. The default output is `dist`. For manual publication, use the existing private key from secure local storage. Save the corresponding `ed25519:` public key in a `repo.pub` file kept with the private key.
 
 The packager writes that key to `repo.pub` in the output, beside `index.json`, so that Shiki can add the repository by its URL alone; `verify` checks it. Publish it with the other files. Also give users the key or its fingerprint through another channel, so that they can check what they pinned. Changing the signing key makes every existing installation ask its administrator to accept the new one.
 
@@ -62,8 +85,8 @@ go run ./cmd/pluginctl package --key "/path/to/repo.key" --public-key "/path/to/
 go run ./cmd/pluginctl verify --dir build/release --public-key "/path/to/repo.pub"
 ```
 
-The packager preserves historical files and rejects different bytes for an already published version. If you encounter a conflict, bump that plugin's version, regenerate the README tables with `pluginctl docs`, and rerun the checks. Once verified, publish the output over HTTPS and retain it as the next baseline. The official distribution is the `dist` branch of this repository: commit the new output on top of it, since merging into `main` publishes nothing. A new signing key also changes the fingerprint in both READMEs. Check for any intervening publication before distributing an update. [Install and update](../README.md#install-and-update)
+The packager preserves historical files and rejects different bytes for an already published version. If you encounter a conflict, bump that plugin's version, regenerate the README tables with `pluginctl docs`, and rerun the checks. Once verified, publish the output over HTTPS and retain it as the next baseline. For the official repository, check that the remote `dist` still matches your baseline. Commit the verified files on top of that branch and push without force. If it moved, package again against the new baseline. [Install and update](../README.md#install-and-update)
 
 ## Configure CI
 
-CI needs no repository secrets: it fetches the pinned Shiki modules anonymously, including for fork pull requests. Linux, macOS, and Windows jobs use temporary signing keys.
+Validation fetches the pinned Shiki modules anonymously, including for fork pull requests. Only the [protected publication job](#maintainer-setup) needs a signing secret.

@@ -1,12 +1,24 @@
 name: CI
 
 on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Check for release changes without signing or pushing
+        type: boolean
+        default: true
+        required: true
   pull_request:
   push:
     branches: [main]
 
 permissions:
   contents: read
+
+env:
+  GOPRIVATE: github.com/MERURUXD/shiki
+  GOWORK: 'off'
+  GOTOOLCHAIN: local
 
 jobs:
   check:
@@ -17,25 +29,104 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    env:
-      GOPRIVATE: github.com/MERURUXD/shiki
-      GOWORK: 'off'
-      GOTOOLCHAIN: local
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - name: Resolve pinned private dependencies
-        uses: ./.github/actions/fetch-shiki
-        with:
-          token: ${{ secrets.SHIKI_READ_TOKEN }}
       - name: Test plugin tooling
         run: go test -count=1 ./cmd/pluginctl ./internal/tooling
       - name: Check generated icons
         run: go run ./cmd/pluginctl icons
       - name: Validate every plugin
         run: go run ./cmd/pluginctl check
+
+  preflight:
+    name: Compare release plugins with dist
+    needs: check
+    if: >-
+      github.repository == 'MERURUXD/shiki-plugins' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      baseline: ${{ steps.plan.outputs.baseline }}
+      digest: ${{ steps.plan.outputs.digest }}
+      artifact: candidate-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dist
+          path: dist
+          persist-credentials: false
+      - id: plan
+        env:
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          echo "baseline=$(git -C dist rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          go run ./cmd/pluginctl preflight --baseline dist --public-key .github/release.pub --out candidate
+          if [[ ! -d candidate ]]; then
+            echo 'Release plugins unchanged. No signing or push.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "digest=$(sha256sum candidate/index.json | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+            echo "Release changes detected (dry run: $DRY_RUN)" >> "$GITHUB_STEP_SUMMARY"
+            jq -r '.plugins[] | "- \(.id) \(.version)"' candidate/index.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.plan.outputs.digest && !inputs.dry_run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ github.run_attempt }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 1
+      - if: failure()
+        run: echo 'Preflight failed. Check baseline integrity and bump versions for changed bytes. No release was published.' >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Sign and publish dist
+    needs: preflight
+    if: needs.preflight.outputs.digest && !inputs.dry_run
+    environment: plugin-release
+    concurrency:
+      group: publish-dist
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASELINE: ${{ needs.preflight.outputs.baseline }}
+      INDEX_SHA: ${{ needs.preflight.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.preflight.outputs.artifact }}
+          path: candidate
+      - run: bash .github/scripts/publish.sh prepare
+      - run: bash .github/scripts/publish.sh sign
+        env:
+          SHIKI_SIGNING_KEY: ${{ secrets.SHIKI_SIGNING_KEY }}
+      - run: bash .github/scripts/publish.sh publish
+      - if: always()
+        run: echo "Publication result — ${{ job.status }} (source $GITHUB_SHA, baseline $BASELINE)" >> "$GITHUB_STEP_SUMMARY"

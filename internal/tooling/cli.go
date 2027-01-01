@@ -12,6 +12,11 @@ import (
 	"runtime"
 )
 
+const (
+	defaultRepositoryName = "Shiki 中文源"
+	releaseArchive        = "repository"
+)
+
 const usage = `Usage: pluginctl COMMAND [flags] [plugin ...]
 
   list       List discovered plugins and lifecycle states
@@ -19,6 +24,7 @@ const usage = `Usage: pluginctl COMMAND [flags] [plugin ...]
   build      Export verified WASM reactors to a new directory
   docs       Refresh both README plugin tables from the runtime Manifests
   icons      Check the generated artwork (--write to regenerate)
+  preflight  Stage a temporary signed release only when the baseline differs
   package    Build and sign release-eligible plugins for local distribution
   verify     Verify a signed repository's index, modules, and icons
 
@@ -35,13 +41,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
 		return nil
-	case "list", "check", "build", "docs", "icons", "package", "verify":
+	case "list", "check", "build", "docs", "icons", "preflight", "package", "verify":
 	default:
 		return fmt.Errorf("unknown command %q (see pluginctl -h)", command)
 	}
 
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	release := command == "package" || command == "preflight"
 	var repoPath, shiki, output, key, trustedKey, baseline, name string
 	var jobs int
 	var write, firstRelease bool
@@ -53,7 +60,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		flags.StringVar(&shiki, "shiki", "", "local Shiki checkout instead of the pinned SDK and runtime")
 	}
 	switch command {
-	case "check", "build", "docs", "package":
+	case "check", "build", "docs", "preflight", "package":
 		flags.IntVar(&jobs, "jobs", min(runtime.GOMAXPROCS(0), 4), "maximum parallel plugin builds")
 	}
 	switch command {
@@ -61,16 +68,20 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		flags.StringVar(&output, "out", "", "new WASM output directory (default: build/wasm in repository)")
 	case "icons":
 		flags.BoolVar(&write, "write", false, "regenerate the original artwork")
+	case "preflight":
+		flags.StringVar(&output, "out", "", "new directory for current release assets if changed (required)")
 	case "package":
 		flags.StringVar(&output, "out", "", "new release output directory (default: dist in repository)")
 		flags.StringVar(&key, "key", "", "shiki-repo private key file")
-		flags.StringVar(&baseline, "baseline", "", "distribution directory containing the complete release history")
 		flags.BoolVar(&firstRelease, "first-release", false, "initialize a repository with no previously distributed versions")
-		flags.StringVar(&name, "name", "Shiki 中文源", "repository name")
+		flags.StringVar(&name, "name", defaultRepositoryName, "repository name")
 	case "verify":
 		flags.StringVar(&output, "dir", "dist", "signed repository directory")
 	}
-	if command == "package" || command == "verify" {
+	if release {
+		flags.StringVar(&baseline, "baseline", "", "distribution directory containing the complete release history")
+	}
+	if release || command == "verify" {
 		flags.StringVar(&trustedKey, "public-key", "", "trusted repository public key file")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
@@ -80,6 +91,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("%s does not accept positional arguments", command)
 	}
 
+	if command == "preflight" {
+		if baseline == "" {
+			return errors.New("--baseline is required")
+		}
+		if output == "" {
+			return errors.New("--out is required")
+		}
+	}
 	if command == "package" {
 		if firstRelease == (baseline != "") {
 			return errors.New("provide exactly one of --baseline DIR or --first-release")
@@ -96,7 +115,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	var publicKey string
-	if command == "verify" || command == "package" {
+	if release || command == "verify" {
 		var err error
 		publicKey, err = readPublicKey(trustedKey)
 		if err != nil {
@@ -130,7 +149,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	selected, err := selectPlugins(plugins, flags.Args(), command == "package")
+	selected, err := selectPlugins(plugins, flags.Args(), release)
 	if err != nil {
 		return err
 	}
@@ -179,7 +198,13 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	defer env.Close()
 
-	checked, err := checkArtifacts(ctx, root, env, work, wasmDir, selected, jobs, command != "docs", stdout)
+	// Stage the throwaway repository itself for preflight. The key and
+	// unversioned builds stay in the private work directory.
+	signed := filepath.Join(work, "temporary-index")
+	if command == "preflight" {
+		signed = filepath.Join(stage.dir, releaseArchive)
+	}
+	checked, err := checkArtifacts(ctx, root, env, work, wasmDir, signed, selected, jobs, command != "docs", stdout)
 	if err != nil {
 		return err
 	}
@@ -189,22 +214,19 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if command == "check" && len(selected) == len(plugins) {
 		return updateReadmes(root, plugins, checked.index, false)
 	}
+	if command == "preflight" {
+		return finishPreflight(ctx, checked, baseline, publicKey, stage, stdout)
+	}
 	archive := ""
 	if command == "package" {
-		archive = "repository"
+		archive = releaseArchive
 		out := filepath.Join(stage.dir, archive)
 		if err := finishPackage(ctx, checked, key, name, baseline, publicKey, out); err != nil {
 			return err
 		}
 	}
 	if stage != nil {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := stage.publish(archive); err != nil {
-			return err
-		}
-		fmt.Fprintln(stdout, "Verified output:", stage.output)
+		return stage.publishVerified(ctx, archive, stdout)
 	}
 	return nil
 }
@@ -215,6 +237,24 @@ func readPublicKey(path string) (string, error) {
 	}
 	data, err := os.ReadFile(path)
 	return string(data), err
+}
+
+func finishPreflight(ctx context.Context, checked checkedArtifacts, baseline, publicKey string, stage *outputStage, stdout io.Writer) error {
+	previous, err := verifiedHistory(baseline, checked.index, publicKey)
+	if err != nil {
+		return err
+	}
+	if err := verifyPublishedKey(baseline, publicKey); err != nil {
+		return err
+	}
+	if reflect.DeepEqual(previous, checked.index) {
+		fmt.Fprintln(stdout, "Release unchanged")
+		return nil
+	}
+	if err := publishPublicKey(filepath.Join(stage.dir, releaseArchive), checked.temporaryPublicKey); err != nil {
+		return err
+	}
+	return stage.publishVerified(ctx, releaseArchive, stdout)
 }
 
 func finishPackage(ctx context.Context, checked checkedArtifacts, key, name, baseline, publicKey, out string) error {
@@ -280,6 +320,17 @@ func (s *outputStage) requireNew() error {
 		}
 		return fmt.Errorf("output %s already exists; choose a new directory", s.output)
 	}
+	return nil
+}
+
+func (s *outputStage) publishVerified(ctx context.Context, child string, stdout io.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := s.publish(child); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, "Verified output:", s.output)
 	return nil
 }
 
