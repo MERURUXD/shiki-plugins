@@ -103,7 +103,7 @@ func (e *Environment) resolvePinnedShiki(ctx context.Context, lock shikiLock, go
 	module := lock.Module + "@" + lock.Version
 	output, err := e.runGo(ctx, e.work, nil, "mod", "download", "-json", module)
 	if err != nil {
-		return fmt.Errorf("resolve pinned Shiki Runtime %s (private GitHub access and GOPRIVATE=%s required): %w", module, lock.Module, err)
+		return fmt.Errorf("resolve pinned Shiki Runtime %s: %w", module, err)
 	}
 	var download struct {
 		Path, Version, Dir, Sum, GoModSum string

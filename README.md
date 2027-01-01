@@ -53,7 +53,7 @@ Use a Shiki server with the ABI and manifest features required by the plugin. Th
 
 ## Develop and contribute
 
-Run `go run ./cmd/pluginctl check` to verify the checkout. Read the [contribution guide](CONTRIBUTING.md) for private dependency access, local Shiki development, fixtures, and the release process. Report bugs through [GitHub Issues](https://github.com/MERURUXD/shiki-plugins/issues) if you have repository access. Include the plugin ID, version, and a reproduction with credentials removed.
+Run `go run ./cmd/pluginctl check` to verify the checkout. Read the [contribution guide](CONTRIBUTING.md) for public setup, the source migration prompt, fixtures and the release process. Report bugs through [GitHub Issues](https://github.com/MERURUXD/shiki-plugins/issues) if you have repository access. Include the plugin ID, version, and a reproduction with credentials removed.
 
 ## License
 

@@ -53,7 +53,7 @@ Shiki 服务端须能直接或经代理设置访问 `raw.githubusercontent.com`�
 
 ## 开发与贡献
 
-运行 `go run ./cmd/pluginctl check` 验证整个仓库。参阅[贡献指南](CONTRIBUTING.md)了解私有依赖访问、Shiki 本地联调、fixture 和发布流程。有仓库权限时，可通过 [GitHub Issues](https://github.com/MERURUXD/shiki-plugins/issues) 报告问题。请提供插件 ID、版本和已移除凭据的复现步骤。
+运行 `go run ./cmd/pluginctl check` 验证整个仓库。参阅[贡献指南](CONTRIBUTING.md)了解公开依赖的安装方式、来源迁移提示词、测试样例和发布流程。有仓库权限时，可通过 [GitHub Issues](https://github.com/MERURUXD/shiki-plugins/issues) 报告问题。请提供插件 ID、版本和已移除凭据的复现步骤。
 
 ## 许可证
 
