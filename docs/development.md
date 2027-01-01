@@ -56,6 +56,8 @@ go run ./cmd/pluginctl preflight --baseline build/baseline --public-key .github/
 
 Preflight verifies the baseline and checks historical file hashes for version conflicts. A change produces a candidate with current assets and a throwaway signature. Never distribute this directory. Dry runs need no release secret and never push.
 
+To test publication locally, run `bash .github/scripts/test-publish.sh` from a committed checkout with Go, Git, jq and shasum. It uses a local bare remote and disposable keys. It checks signature rejection, a stale baseline, preservation of old files and exclusion of unrelated output.
+
 ### Maintainer setup
 
 1. Protect `main` and review changes to the workflow, signing script, public key and dependency pins. Create a GitHub Actions environment named `plugin-release`. Restrict deployments to the **branch** `main`. Add required reviewers if every publication needs approval.

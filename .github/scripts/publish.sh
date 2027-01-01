@@ -32,6 +32,7 @@ case "$1" in
     ;;
   sign)
     : "${SHIKI_SIGNING_KEY:?Configure the existing signing key in the plugin-release environment}"
+    [[ ! -e signed && ! -L signed ]] || { echo "Signing requires a fresh output directory." >&2; exit 1; }
     umask 077
     key=$(mktemp "$RUNNER_TEMP/shiki-key.XXXXXXXX")
     trap 'rm -f "$key"' EXIT
@@ -47,9 +48,10 @@ case "$1" in
     cmp candidate/index.json signed/index.json
     cp "$pin" signed/repo.pub
     "$RUNNER_TEMP/pluginctl" verify --dir signed --public-key "$pin"
-    # Overlay only verified files. Never delete history or replace an existing version.
-    for asset in signed/*; do
-      file=${asset##*/}
+    jq -er '.plugins[] | .url, (.icon.url // empty)' signed/index.json > "$RUNNER_TEMP/assets"
+    printf '%s\n' index.json index.json.sig >> "$RUNNER_TEMP/assets"
+    while IFS= read -r file; do
+      asset="signed/$file"
       case "$file" in
         index.json|index.json.sig) ;;
         *)
@@ -60,7 +62,7 @@ case "$1" in
       esac
       cp "$asset" "dist/$file"
       git -C dist add -- "$file"
-    done
+    done < "$RUNNER_TEMP/assets"
     "$RUNNER_TEMP/pluginctl" verify --dir dist --public-key "$pin"
     check_heads
     git -C dist -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

@@ -99,7 +99,7 @@ jobs:
     environment: plugin-release
     concurrency:
       group: publish-dist
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
     runs-on: ubuntu-latest
