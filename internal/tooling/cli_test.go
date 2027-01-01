@@ -241,19 +241,22 @@ func TestFinishPreflight(t *testing.T) {
 	checked := checkedArtifacts{index: verified, temporaryPublicKey: temporary}
 
 	for _, test := range []struct {
-		name    string
-		version string
-		edit    func(*Index)
-		tamper  func(*testing.T, string)
-		changed bool
-		wantErr string
+		name      string
+		version   string
+		edit      func(*Index)
+		tamper    func(*testing.T, string)
+		reproduce bool
+		output    bool
+		wantErr   string
 	}{
 		{name: "same index with a different signature", version: "2.0.0"},
-		{name: "new version", version: "1.0.0", changed: true},
-		{name: "repository renamed", version: "2.0.0", changed: true, edit: func(i *Index) {
+		{name: "reproduce published version", version: "2.0.0", reproduce: true, output: true},
+		{name: "refuse unpublished version", version: "1.0.0", reproduce: true, wantErr: "differs from the baseline"},
+		{name: "new version", version: "1.0.0", output: true},
+		{name: "repository renamed", version: "2.0.0", output: true, edit: func(i *Index) {
 			i.Name = "Previous name"
 		}},
-		{name: "source metadata changed", version: "2.0.0", changed: true, edit: func(i *Index) {
+		{name: "source metadata changed", version: "2.0.0", output: true, edit: func(i *Index) {
 			i.Plugins[0].Sources[0].ContentRating = "adult"
 		}},
 		{name: "bad signature", version: "2.0.0", wantErr: "signature", tamper: func(t *testing.T, dir string) {
@@ -294,7 +297,7 @@ func TestFinishPreflight(t *testing.T) {
 			if err := os.CopyFS(filepath.Join(stage.dir, releaseArchive), os.DirFS(dir)); err != nil {
 				t.Fatal(err)
 			}
-			err = finishPreflight(t.Context(), checked, baseline, trusted, stage, &bytes.Buffer{})
+			err = finishPreflight(t.Context(), checked, baseline, trusted, stage, test.reproduce, &bytes.Buffer{})
 			if test.wantErr == "" {
 				if err != nil {
 					t.Fatal(err)
@@ -302,7 +305,7 @@ func TestFinishPreflight(t *testing.T) {
 			} else if err == nil || !strings.Contains(err.Error(), test.wantErr) {
 				t.Fatalf("preflight returned %v, want %q", err, test.wantErr)
 			}
-			if !test.changed {
+			if !test.output {
 				if _, err := os.Lstat(out); !errors.Is(err, os.ErrNotExist) {
 					t.Fatalf("unexpected output: %v", err)
 				}

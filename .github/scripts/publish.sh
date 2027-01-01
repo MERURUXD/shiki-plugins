@@ -15,6 +15,12 @@ check_heads() {
   fi
 }
 
+verify_signed() {
+  cmp candidate/index.json signed/index.json
+  cp "$pin" signed/repo.pub
+  "$RUNNER_TEMP/pluginctl" verify --dir signed --public-key "$pin"
+}
+
 case "$1" in
   prepare)
     check_heads
@@ -44,10 +50,17 @@ case "$1" in
     done < <(jq -r '.plugins[].url' candidate/index.json)
     "$RUNNER_TEMP/shiki-repo" build -key "$key" -name "$(jq -r .name candidate/index.json)" -out signed "${modules[@]}"
     ;;
+  verify)
+    verify_signed
+    cmp dist/index.json signed/index.json
+    cmp dist/index.json.sig signed/index.json.sig
+    check_heads
+    changes=$(git -C dist status --porcelain)
+    [[ -z "$changes" ]] || { echo "The dist checkout changed during verification." >&2; exit 1; }
+    echo "Verified the published index and signature at $BASELINE without modifying dist."
+    ;;
   publish)
-    cmp candidate/index.json signed/index.json
-    cp "$pin" signed/repo.pub
-    "$RUNNER_TEMP/pluginctl" verify --dir signed --public-key "$pin"
+    verify_signed
     jq -er '.plugins[] | .url, (.icon.url // empty)' signed/index.json > "$RUNNER_TEMP/assets"
     printf '%s\n' index.json index.json.sig >> "$RUNNER_TEMP/assets"
     while IFS= read -r file; do
